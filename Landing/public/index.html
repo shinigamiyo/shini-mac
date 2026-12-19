@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shini для Mac · Запись встреч, расшифровка и итоги</title>
+  <link rel="canonical" href="https://shini-mac.vercel.app/">
+  <meta name="description" content="Shini записывает разговор на Mac, различает голоса и собирает задачи со сроками. Проверьте, как это работает, на короткой планёрке.">
+  <meta name="theme-color" content="#faf9f5">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Вы говорите. Shini пишет.">
+  <meta property="og:description" content="От разговора до конспекта на вашем Mac. Откройте демо встречи и проверьте, кто за что отвечает.">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Shini">
+  <meta property="og:url" content="https://shini-mac.vercel.app/">
+  <meta property="og:image" content="https://shini-mac.vercel.app/cover.png">
+  <meta property="og:image:alt" content="Shini для Mac. Синяя кассета с записью планёрки.">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/shini.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/site.js"></script>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5H19V18" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M17.34.5c.14 1.36-.4 2.71-1.19 3.68-.83 1-2.23 1.8-3.57 1.69-.18-1.31.49-2.71 1.24-3.57C14.66 1.3 16.1.57 17.34.5ZM21.6 17c-.45 1.38-1.01 2.55-1.86 3.79-1.05 1.51-2.04 2.79-3.7 2.82-1.58.03-2.09-1-3.94-1-1.83 0-2.43.97-3.93 1.03-1.61.06-2.81-1.49-3.85-3C2.18 17.55.55 11.92 2.76 8.19c1.04-1.78 2.87-2.89 4.86-2.92 1.54-.04 2.99 1.05 3.93 1.05.94 0 2.71-1.31 4.58-1.12 1.01.05 3.26.39 4.69 2.52-.12.08-2.79 1.65-2.76 4.9.03 3.9 3.49 4.37 3.54 4.38Z"/>
+  </symbol>
+  <symbol id="github" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.39c.6.1.82-.26.82-.58v-2.24c-3.34.72-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.65.24 2.87.12 3.18.78.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.23v3.3c0 .32.22.69.83.57A12 12 0 0 0 12 .3Z"/>
+  </symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M5 4Q5 1 8 3L21 10Q24 12 21 14L8 21Q5 23 5 20Z" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5V19M17 5V19" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12H21M13 4L21 12L13 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="star" viewBox="0 0 70 70"><path d="M34 4Q33 33 65 34Q37 34 35 66Q30 34 5 35Q32 30 34 4Z" fill="currentColor" stroke="#191919" stroke-width="3.3" stroke-linejoin="round"/></symbol>
+</svg>
+<a class="skip" href="#demo">Перейти к примеру встречи</a>
+<header class="wrap">
+  <a class="brand" href="#top" aria-label="Shini, к началу"><img src="/shini.svg" width="42" height="42" alt="">Shini</a>
+  <nav aria-label="Разделы сайта">
+    <a href="#local">На вашем Mac</a><a href="#faq">Вопросы</a><a href="#install">Установка</a>
+  </nav>
+  <a class="demoLink" href="#demo" data-demo><svg aria-hidden="true"><use href="#play"/></svg>Посмотреть демо</a>
+</header>
+<main>
+  <section class="hero wrap" aria-labelledby="headline">
+    <div class="copy">
+      <div class="eyebrow"><span class="rec"></span> Запись встреч для Mac</div>
+      <h1 id="headline">Вы говорите.<br>Shini <mark>пишет.</mark></h1>
+      <p>Shini различает голоса и превращает разговор в&nbsp;конспект. Сразу видно, о&nbsp;чём договорились, кто за&nbsp;что отвечает и&nbsp;какие сроки назвали.</p>
+      <div class="heroActions">
+        <a class="action download" href="https://github.com/shinigamiyo/shini-mac/releases/download/v0.7.2/Shini-0.7.2-arm64.dmg" aria-describedby="release-status"><svg aria-hidden="true"><use href="#apple"/></svg>Скачать для Mac</a>
+        <a class="action repo" href="https://github.com/shinigamiyo/shini-mac" target="_blank" rel="noopener noreferrer" aria-label="GitHub, исходный код Shini">
+          <svg aria-hidden="true"><use href="#github"/></svg>GitHub
+        </a>
+      </div>
+      <div class="releaseMeta" id="release-status">
+        <a href="https://github.com/shinigamiyo/shini-mac/releases/tag/v0.7.2">Shini 0.7.2</a> · macOS 15+ · Apple Silicon<br>
+        macOS может заблокировать запуск. <a href="#install">Установка</a>
+      </div>
+    </div>
+    <div class="art">
+      <svg class="ribbon" viewBox="0 0 850 685" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".4">
+            <stop stop-color="#151216"/><stop offset=".15" stop-color="#42312f"/><stop offset=".18" stop-color="#161420"/>
+            <stop offset=".29" stop-color="#171619"/><stop offset=".304" stop-color="#67504c"/><stop offset=".34" stop-color="#221b1d"/>
+            <stop offset=".77" stop-color="#19171c"/><stop offset=".84" stop-color="#735651"/><stop offset=".88" stop-color="#140f15"/>
+          </linearGradient>
+        </defs>
+        <path d="M236 456C194 569 74 648 12 561C-42 486 109 428 136 547C165 675 394 652 471 567C540 494 523 414 604 379C687 343 795 429 903 329C972 265 877 214 836 299C787 403 1003 456 1183 385" stroke="url(#metal)" stroke-width="16"/>
+        <path d="M236 450C194 563 74 642 12 555C-42 480 109 422 136 541C165 669 394 646 471 561C540 488 523 408 604 373C687 337 795 423 903 323C972 259 877 208 836 293C787 397 1003 450 1183 379" stroke="#856657" stroke-opacity=".44" stroke-width="2.2"/>
+      </svg>
+      <span class="glow"></span>
+      <a class="deck" data-demo href="#demo" aria-label="Посмотреть пример с планёрки">
+        <svg class="tape" viewBox="0 0 760 510" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="t-side" x2="0.8" y2="0.1">
+      <stop stop-color="#203498"/><stop offset=".04" stop-color="#04116e"/><stop offset=".45" stop-color="#182dae"/><stop offset=".95" stop-color="#031574"/><stop offset="1" stop-color="#000f5e"/>
+    </linearGradient>
+    <linearGradient id="t-shell" x1="0.2" y1="0" x2=".7" y2="1">
+      <stop stop-color="#799eff"/><stop offset=".035" stop-color="#3d75ff"/><stop offset=".3" stop-color="#2b5bff"/><stop offset=".67" stop-color="#163af8"/><stop offset=".98" stop-color="#0920c9"/><stop offset="1" stop-color="#0e35ff"/>
+    </linearGradient>
+    <linearGradient id="t-bevel" x2=".35" y2="1">
+      <stop stop-color="#d0fbff"/><stop offset=".18" stop-color="#668cff"/><stop offset=".46" stop-color="#2151ff"/><stop offset="1" stop-color="#020d75"/>
+    </linearGradient>
+    <linearGradient id="t-window" x2=".1" y2=".9">
+      <stop stop-color="#030307"/><stop offset=".48" stop-color="#2b2831"/><stop offset=".51" stop-color="#15141c"/><stop offset="1" stop-color="#302e38"/>
+    </linearGradient>
+    <linearGradient id="t-reel" x2=".25" y2="1">
+      <stop stop-color="#858894"/><stop offset=".18" stop-color="#eeeee7"/><stop offset=".89" stop-color="#fffdf3"/><stop offset="1" stop-color="#b1aeaa"/>
+    </linearGradient>
+    <linearGradient id="t-paper" x2=".75" y2=".4">
+      <stop stop-color="#fffdf4"/><stop offset="1" stop-color="#f8f6e8"/>
+    </linearGradient>
+    <radialGradient id="t-metal" cx=".28" cy=".2" r=".9">
+      <stop stop-color="white"/><stop offset=".28" stop-color="#eef2ff"/><stop offset=".64" stop-color="#9296aa"/><stop offset=".93" stop-color="#44455b"/><stop offset="1" stop-color="#191c44"/>
+    </radialGradient>
+    <linearGradient id="t-glare" x1=".03" y1="0" x2="1" y2=".2">
+      <stop stop-color="#e7f8ff" stop-opacity=".36"/><stop offset=".45" stop-color="#e7f8ff" stop-opacity="0"/>
+      <stop offset=".74" stop-color="#e7f8ff" stop-opacity="0"/><stop offset="1" stop-color="#d6e5ff" stop-opacity=".06"/>
+    </linearGradient>
+    <pattern id="t-mold" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 0V6M4 0V6" stroke="#93c6ff" stroke-width=".6"/><path d="M2 0V6M5 0V6" stroke="#06094b" stroke-width=".6"/></pattern>
+    <pattern id="t-lines" width="6" height="3" patternUnits="userSpaceOnUse"><path d="M0 1H6" stroke="#94c4ff" stroke-width=".8"/><path d="M0 2H6" stroke="#03137c" stroke-width=".8"/></pattern>
+    <pattern id="t-ruler" width="10" height="12" patternUnits="userSpaceOnUse"><path d="M1 0V8" stroke="#fdfcf2" stroke-width="1.6"/></pattern>
+    <g id="t-screw">
+      <circle r="13" fill="#466fff" stroke="#82b3ff" stroke-width="1.5"/>
+      <circle cy="-1" r="12" fill="#060d58"/><circle cx=".7" cy="1" r="9" fill="url(#t-metal)"/>
+      <path d="M0-5.3V6.4M-5.9.4H5.9" stroke="#292731" stroke-width="3.3"/>
+    </g>
+    <g id="t-hole"><circle r="13" fill="#3b63ff"/><circle cy="-1" r="12" fill="#001053"/><circle cy="2" r="9" fill="#0c0b27"/></g>
+    <g id="t-tooth">
+      <path d="M-5-35V-25L-3-23H3L5-25V-35" fill="#f3f2e9"/>
+      <path d="M-4-34V-26" stroke="#a9abae" stroke-width="1.5"/>
+      <path d="M-10-43Q0-45 10-43L8-39Q0-41-8-39Z" fill="#a3a0a0"/>
+    </g>
+    <g id="t-hub">
+      <circle r="59" stroke="#000" fill="#13141a" stroke-width="3"/>
+      <circle r="55" stroke="#646773" stroke-width="1.4"/>
+      <circle r="49" fill="#777884"/><circle cy="1" r="47" fill="url(#t-reel)"/>
+      <circle cy="1" r="36" fill="#92929b"/><circle r="33" fill="#171822"/>
+      <circle cx="1" cy="3" r="29" fill="#080912"/>
+      <use href="#t-tooth"/><use href="#t-tooth" transform="rotate(60)"/><use href="#t-tooth" transform="rotate(120)"/>
+      <use href="#t-tooth" transform="rotate(180)"/><use href="#t-tooth" transform="rotate(240)"/><use href="#t-tooth" transform="rotate(300)"/>
+      <circle r="45" stroke="white" opacity=".8"/>
+    </g>
+    <clipPath id="t-view"><rect x="279" y="185" width="202" height="66" rx="8"/></clipPath>
+    <clipPath id="t-label"><rect x="55" y="60" width="650" height="287" rx="21"/></clipPath>
+    <clipPath id="t-outline"><rect x="16" y="16" width="728" height="458" rx="28"/></clipPath>
+  </defs>
+  <!-- Injected case, beveled edges and winding guides -->
+  <path d="M17 53Q19 27 50 27H714Q744 29 744 58V447L739 466Q736 491 710 492H42Q12 492 10 464V70Z" fill="url(#t-side)" stroke="#09176c" stroke-width="3"/>
+  <rect x="15" y="16" width="730" height="459" rx="28" fill="url(#t-shell)" stroke="#122dba" stroke-width="2.6"/>
+  <rect x="18" y="19" width="724" height="452" rx="25" stroke="url(#t-bevel)" stroke-width="5"/>
+  <rect x="22" y="23" width="716" height="445" rx="23" stroke="#7ea2ff" stroke-opacity=".53" stroke-width="1.4"/>
+  <g clip-path="url(#t-outline)">
+    <g opacity=".28" fill="#041894" stroke="#719eff" stroke-width="2">
+      <circle cx="198" cy="217" r="174"/><circle cx="562" cy="217" r="177"/>
+      <circle cx="65" cy="426" r="32"/><circle cx="695" cy="426" r="32"/>
+      <path d="M13 450H741M15 458H744M72 404H689M46 388H709M73 33H690M397 23V62"/>
+    </g>
+    <path d="M48 30H710M22 382H737M21 393H739" stroke="#95c7ff" stroke-opacity=".44"/>
+    <path d="M57 355H702L726 379H31Z" fill="url(#t-mold)" opacity=".55"/>
+    <path d="M28 66H43V349H28ZM717 65H732V349H717Z" fill="url(#t-lines)" opacity=".85"/>
+    <path d="M62 36H698V45H62Z" fill="url(#t-mold)" opacity=".72"/>
+    <rect x="20" y="19" width="722" height="448" rx="27" fill="url(#t-glare)"/>
+  </g>
+  <rect x="49" y="51" width="662" height="302" rx="28" stroke="#031b82" stroke-opacity=".6" stroke-width="2"/>
+  <rect x="53" y="57" width="654" height="294" rx="23" fill="#031665"/>
+  <g clip-path="url(#t-label)">
+    <path d="M55 60H705V347H55Z" fill="url(#t-paper)"/>
+    <path d="M53 236H708V341H53Z" fill="#ffca37"/>
+    <path d="M53 256H708V341H53Z" fill="#ff862e"/>
+    <path d="M53 276H708V341H53Z" fill="#ff4a26"/>
+    <path d="M53 296H708V347H53Z" fill="#171821"/>
+    <path d="M148 95H657M148 133H657" stroke="#959790" stroke-width="1.3"/>
+    <rect x="78" y="81" width="53" height="53" rx="9" fill="#17181e"/>
+    <text x="104.5" y="121" fill="#fffdf2" font-size="39" text-anchor="middle" font-weight="830">A</text>
+    <text x="181" y="129" font-size="71" font-family="Caveat, cursive" fill="#1237c5" transform="rotate(-3 181 129)">Планёрка</text>
+    <path d="M181 134q103-12 239-7q-119-1-162 9" stroke="#2145cf" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#fffced" font-weight="730">
+      <text x="79" y="329" font-size="29" letter-spacing="-1.7">Shini</text>
+      <text x="663" y="332" text-anchor="end" font-size="41" letter-spacing="-2">60</text>
+      <text x="380" y="325" font-size="12" text-anchor="middle" letter-spacing="3.3">STEREO  /  TYPE I</text>
+    </g>
+    <path d="M559 316H596M559 322H596M559 328H596" stroke="#fffced" stroke-width="2.6"/>
+  </g>
+  <rect x="120" y="146" width="520" height="143" rx="71" fill="#070910" stroke="#fffcf0" stroke-width="6"/>
+  <rect x="124" y="150" width="512" height="135" rx="67" fill="url(#t-window)" stroke="#42424b" stroke-width="1.7"/>
+  <rect x="276" y="183" width="208" height="72" rx="10" fill="#080913" stroke="#64656e" stroke-width="1.2"/>
+  <g clip-path="url(#t-view)">
+    <rect x="279" y="185" width="202" height="66" fill="#c4d6ff"/>
+    <path d="M279 185H481V201H279Z" fill="#4367d2"/>
+    <path d="M279 245H481V251H279Z" fill="#759bff"/>
+    <g stroke="#463937" stroke-width="5">
+      <circle cx="196" cy="218" r="161" fill="#251e22"/>
+      <circle cx="196" cy="218" r="154"/><circle cx="196" cy="218" r="149"/><circle cx="196" cy="218" r="143"/>
+      <circle cx="564" cy="218" r="137" fill="#251e22"/><circle cx="564" cy="218" r="130"/><circle cx="564" cy="218" r="124"/>
+    </g>
+    <path d="M320 180H348L318 254H290ZM361 180H372L342 254H331ZM454 180H473L443 254H424Z" fill="white" opacity=".12"/>
+  </g>
+  <rect x="290" y="168" width="181" height="8" fill="url(#t-ruler)"/>
+  <path d="M291 164V176M381 164V176M471 164V176" stroke="#f8f8ef" stroke-width="2.5"/>
+  <path d="M362 265H397M392 261L398 265L392 269" stroke="#fffdf5" stroke-width="2.5" stroke-linecap="round"/>
+  <g transform="translate(196 218)"><g class="reel"><use href="#t-hub"/></g></g>
+  <g transform="translate(564 218) rotate(33)"><g class="reel second"><use href="#t-hub"/></g></g>
+  <path d="M112 474L140 368Q142 359 154 359L606 359Q618 359 620 368L648 474L643 491H108Z" fill="#031165"/>
+  <path d="M118 472L145 370Q147 363 156 363H604Q613 363 615 370L642 472Z" fill="url(#t-shell)" stroke="#1937bb" stroke-width="2"/>
+  <path d="M118 472L145 370Q147 363 156 363H604Q613 363 615 370L642 472" stroke="#91beff" stroke-width="2.6"/>
+  <path d="M128 470L155 370H605L632 470Z" fill="url(#t-lines)" opacity=".84"/>
+  <path d="M146 461H615M157 382H603" stroke="#93b9ff" stroke-width="1.6" opacity=".72"/>
+  <path d="M25 466H110M651 466H730M142 477H625" stroke="#497bff" stroke-width="2"/>
+  <path d="M175 479H264M324 479H436M493 479H587" stroke="#000834" stroke-width="10"/>
+  <path d="M180 474H261M325 474H434M495 474H582" stroke="#92bbff" stroke-width="1.7"/>
+  <path d="M81 398H113V427H81ZM647 398H679V427H647Z" fill="url(#t-mold)"/>
+  <use href="#t-hole" transform="translate(198 436) scale(1.37)"/>
+  <use href="#t-hole" transform="translate(562 436) scale(1.37)"/>
+  <rect x="244" y="403" width="33" height="30" rx="9" fill="#030f68" stroke="#5d82ff" stroke-width="2"/>
+  <rect x="483" y="403" width="33" height="30" rx="9" fill="#030f68" stroke="#5d82ff" stroke-width="2"/>
+  <use href="#t-screw" transform="translate(42 43) rotate(28)"/>
+  <use href="#t-screw" transform="translate(718 43) rotate(-17)"/>
+  <use href="#t-screw" transform="translate(42 447) rotate(36)"/>
+  <use href="#t-screw" transform="translate(718 447) rotate(19)"/>
+  <use href="#t-screw" transform="translate(380 386) rotate(6)"/>
+  <path d="M27 33Q31 22 47 21H670M24 110V337" stroke="#fff" stroke-opacity=".65" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(592 27) rotate(-14 52 52)">
+    <rect width="109" height="109" rx="24" y="4" fill="#120f28" opacity=".24"/>
+    <rect width="109" height="109" rx="24" fill="#fffdf3"/>
+    <image href="shini.svg" x="6" y="6" width="97" height="97"/>
+  </g>
+</svg>
+
+      </a>
+      <svg class="spark" viewBox="0 0 70 70" aria-hidden="true"><use href="#star"/></svg>
+      <svg class="rays" viewBox="0 0 70 78" aria-hidden="true" fill="none"><path d="M8 53Q7 20 3 6M22 51L41 17M32 63L64 51" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
+      <div class="hand caption" aria-hidden="true">нажмите на кассету
+        <svg viewBox="0 0 100 76" fill="none"><path d="M86 72Q117 26 11 15M28 4L8 15L26 33" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </section>
+  <div class="edge wrap">
+    <a href="#demo"><svg aria-hidden="true"><use href="#arrow"/></svg>Листайте вниз</a>
+    <svg aria-hidden="true" class="signal" preserveAspectRatio="none" viewBox="0 0 840 44"></svg>
+    <span>macOS 15+ &nbsp; / &nbsp; Apple Silicon</span>
+  </div>
+  <section id="demo" aria-labelledby="demo-title">
+    <div class="wrap demoGrid">
+      <div class="intro">
+        <div class="eyebrow"><span class="rec"></span> Пример встречи</div>
+        <h2 id="demo-title">Так когда <br>же <span class="underline">запуск?<svg aria-hidden="true" viewBox="0 0 300 30" fill="none"><path d="M5 23C103 4 196 0 293 11M198 16L279 20" stroke="#ffd342" stroke-width="8" stroke-linecap="round"/></svg></span></h2>
+        <p>В начале созвона назвали четверг. Потом планы изменились. Посмотрите, какая дата попала в&nbsp;итоги и&nbsp;почему.</p>
+        <span class="hand scribble" aria-hidden="true">проверьте сами <svg viewBox="0 0 114 60" fill="none"><path d="M4 23Q63 80 108 7M79 14L108 7L108 33" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="example">
+        <div class="app">
+          <div class="chrome"><span aria-hidden="true"></span> Shini</div>
+          <div class="sheet">
+            <div class="docTitle"><h3>Запуск сайта</h3><img src="/shini.svg" alt="" width="44" height="44"></div>
+            <div class="tabbar" role="tablist" aria-label="Этапы встречи">
+              <button type="button" id="talk-tab" role="tab" aria-controls="talk" aria-selected="true">Реплики</button>
+              <button type="button" id="summary-tab" role="tab" aria-controls="summary" aria-selected="false" tabindex="-1">Итоги</button>
+              <button type="button" id="chat-tab" role="tab" aria-controls="chat" aria-selected="false" tabindex="-1">Чат с ИИ</button>
+            </div>
+            <div class="panes">
+              <div id="talk" role="tabpanel" aria-labelledby="talk-tab">
+                <ol class="lines">
+                  <li><b>Илья</b><time>00:00</time><p>Запускаем сайт в четверг?</p></li>
+                  <li><b>Марина</b><time>00:03</time><p>В четверг только получим фотографии. Я обновлю каталог к вечеру.</p></li>
+                  <li><b>Илья</b><time>00:09</time><p>Тогда давай <strong>в пятницу в десять.</strong> Я сам опубликую сайт.</p></li>
+                  <li><b>Марина</b><time>00:15</time><p>Договорились, в пятницу!</p></li>
+                </ol>
+              </div>
+              <div id="summary" role="tabpanel" aria-labelledby="summary-tab" hidden>
+                <h4>Решение</h4>
+                <p class="decision">Запуск сайта перенесли с четверга на <strong>пятницу, 10:00.</strong> Ждём фотографии для каталога.</p>
+                <h4>Кто что делает</h4>
+                <button class="task" data-source="1">Марина обновит каталог <small>Чт, вечер ↗</small></button>
+                <button class="task" data-source="2">Илья опубликует сайт <small>Пт, 10:00 ↗</small></button>
+              </div>
+              <div id="chat" role="tabpanel" aria-labelledby="chat-tab" hidden>
+                <div class="bubble"></div>
+                <div class="response"><img src="/shini.svg" width="32" height="32" alt="Shini"><div><p id="reply" aria-live="polite"></p><button class="source" data-source="1">К реплике</button></div></div>
+                <div class="questions" aria-label="Другие вопросы">
+                  <button>Почему перенесли запуск?</button><button>Кто публикует сайт?</button><button>Что делает Марина?</button>
+                </div>
+              </div>
+            </div>
+            <div class="appBottom">
+              <div class="scrub">
+                <button id="player" aria-label="Начать показ реплик"><svg aria-hidden="true"><use href="#play"/></svg></button>
+                <div class="seek">
+                  <svg aria-hidden="true" class="signal timeline" preserveAspectRatio="none" viewBox="0 0 840 44"></svg>
+                  <input aria-label="Время реплики" type="range" min="0" value="0" max="18" step=".1">
+                </div>
+                <output id="stamp">00:00</output>
+              </div>
+              <button class="next" type="button">Итоги <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <span class="disclaimer">Вымышленная встреча и готовые ответы. Демо без звука и доступа к микрофону.</span>
+        <noscript>Илья опубликует сайт в пятницу в 10:00. Чтобы переключать вкладки примера, включите JavaScript.</noscript>
+      </div>
+    </div>
+  </section>
+  <section id="local" class="wrap">
+    <div class="machine reveal">
+      <svg viewBox="0 0 510 472" class="computer" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="box" x1="0" x2=".22" y2="1">
+      <stop stop-color="#f8f3da"/><stop offset="1" stop-color="#c5bba4"/>
+    </linearGradient>
+    <linearGradient id="keys" x2="0" y2="1">
+      <stop stop-color="#fffff8"/><stop offset=".7" stop-color="#e2decc"/><stop offset=".74" stop-color="#908775"/><stop offset="1" stop-color="#bab49f"/>
+    </linearGradient>
+    <linearGradient id="crt" x1=".2" y1="0" x2="1" y2="1">
+      <stop stop-color="#2a2a3a"/><stop offset=".2" stop-color="#53566b"/><stop offset=".4" stop-color="#232438"/><stop offset="1" stop-color="#0d0e18"/>
+    </linearGradient>
+    <pattern id="grid" width="21" height="13" patternUnits="userSpaceOnUse"><rect x=".5" y=".5" width="20" height="12" rx="2" fill="url(#keys)"/></pattern>
+    <pattern id="vent" width="6" height="10" patternUnits="userSpaceOnUse"><rect width="3" height="10" rx="1" fill="#37332e"/></pattern>
+    <pattern id="scan" width="2" height="3" patternUnits="userSpaceOnUse"><rect width="2" height="1" fill="#091957" opacity=".18"/></pattern>
+  </defs>
+  <g transform="translate(40 14) rotate(-5 210 210)">
+    <path d="M153 315Q-8 312 0 363Q2 374 54 383M345 403C433 423 471 410 454 372C439 338 354 335 386 288C413 242 467 295 363 303L286 307" stroke="#18181c" stroke-width="5.6" stroke-linecap="round"/>
+    <path d="M78 53L131 15H347Q361 15 361 29L377 278Q378 290 367 298L320 335H83Z" fill="#a49b88" stroke="#18181c" stroke-width="3.5"/>
+    <path d="M82 51L132 17H346L302 51Z" fill="#f3eedc"/>
+    <path d="M320 58L355 22" stroke="#e1dec6" stroke-width="2"/>
+    <path d="M79 305H310V348H79Z" fill="#827a68" stroke="#171717" stroke-width="3"/>
+    <path d="M82 318H306V343H82Z" fill="#c6bfaa"/>
+    <rect x="61" y="46" width="261" height="278" rx="16" stroke="#141413" stroke-width="3.5" fill="url(#box)"/>
+    <path d="M65 225V62Q65 50 80 50H303" stroke="#fffdf2" stroke-width="4" stroke-linecap="round"/>
+    <rect x="80" y="70" width="224" height="171" rx="14" fill="#9c9284" stroke="#d6cdb9" stroke-width="2"/>
+    <path d="M81 226L90 217H293L301 226Q302 240 290 240H96Q81 240 81 226" fill="#fbf8e9"/>
+    <rect x="90" y="79" width="204" height="151" rx="23" fill="url(#crt)" stroke="#141417" stroke-width="3"/>
+    <path d="M104 117Q104 93 125 93H171" stroke="#fff" opacity=".2" stroke-width="6" stroke-linecap="round"/>
+    <g class="face"><image href="shini.svg" x="135" y="98" width="114" height="114"/></g>
+    <rect x="92" y="82" width="200" height="145" rx="23" fill="url(#scan)"/>
+    <rect x="184" y="267" width="110" height="10" rx="5" fill="#fffbed"/>
+    <rect x="184" y="265" width="110" height="9" rx="4" fill="#47433d"/>
+    <rect x="193" y="268" width="91" height="4" rx="2" fill="#131313"/>
+    <circle cx="290" cy="284" r="3" fill="#2f2c26"/>
+    <path d="M95 266H112V283H95Z" fill="#254ef4"/><path d="M95 273H112M95 279H112" stroke="#ffd04a" stroke-width="5"/><path d="M95 281H112" stroke="#fe4938" stroke-width="5"/>
+    <text x="89" y="302" font-size="12" font-weight="830" fill="#282828">Shini</text>
+    <path d="M100 327H286V340H100Z" fill="url(#vent)"/>
+    <g transform="translate(332,105) skewY(-32)"><path d="M0 0H25V39H0ZM0 147H25V181H0Z" fill="url(#vent)"/></g>
+    <path d="M57 360H307L340 409V421H21V408Z" fill="#88806a" stroke="#151515" stroke-width="3.4" stroke-linejoin="round"/>
+    <path d="M57 360H307L340 409H21Z" fill="url(#box)" stroke="#151515" stroke-width="2.5"/>
+    <path d="M61 366H303L327 404H37Z" fill="#595340"/>
+    <path d="M61 366H303L327 404H37Z" fill="url(#grid)"/>
+    <path d="M132 391H230L235 404H128Z" fill="url(#keys)" stroke="#797360"/>
+    <path d="M393 377Q381 363 368 370L349 380Q342 385 355 406L374 424Q394 425 407 409Q413 400 393 377Z" fill="url(#box)" stroke="#111115" stroke-width="3.2"/>
+    <path d="M350 391L391 374" stroke="#615c52" stroke-width="2.5"/>
+    <path d="M9 123L40 135M20 78L43 110M46 66L55 91" stroke="#254ef4" stroke-width="6" stroke-linecap="round"/>
+    <path d="M413 46Q411 80 445 80Q413 84 411 116Q408 84 379 81Q408 77 413 46Z" stroke="#151515" fill="#ffca37" stroke-width="3.8" stroke-linejoin="round"/>
+  </g>
+</svg>
+
+      <div class="hand offline">работает и без сети</div>
+    </div>
+    <div class="localText reveal">
+      <div class="eyebrow">Локальный режим</div>
+      <h2>Разговор<br>остаётся <mark>у вас.</mark></h2>
+      <p>Скачайте модели один раз. После этого Shini может расшифровать встречу, разделить голоса и подготовить итоги прямо на Mac без интернета.</p>
+      <p>Для расшифровки, итогов и чата можно выбрать разные модели. Если включить OpenAI, нужные для запроса данные уйдут в облако. Такие запросы оплачиваются отдельно.</p>
+      <a class="textLink" href="#faq">Какая техника нужна <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+  </section>
+  <section class="wrap" id="faq" aria-labelledby="questions-title">
+    <h2 id="questions-title">Есть вопросы<span>?</span></h2>
+    <div class="answers">
+      <details>
+        <summary>На каком Mac работает Shini?</summary>
+        <p>Для текущей сборки нужен Mac с чипом Apple M1 или новее и macOS 15 или новее. Для локальных моделей потребуется свободное место. Размер каждой модели виден до скачивания.</p>
+      </details>
+      <details>
+        <summary>В звонок зайдёт бот?</summary>
+        <p>Нет, Shini пишет микрофон и звук собеседников на самом Mac. Перед первой записью дайте приложению нужные разрешения в macOS. Согласуйте запись с участниками встречи.</p>
+      </details>
+      <details>
+        <summary>Можно разобрать готовую запись?</summary>
+        <p>Да. Выберите «Импорт записи», откройте аудиофайл и запустите расшифровку. Из текста можно собрать итоги и задать вопросы о разговоре.</p>
+      </details>
+      <details>
+        <summary>Что делать, если Shini ошиблась?</summary>
+        <p>Нажмите на слово с меткой времени, чтобы прослушать фрагмент. Исправьте текст или имя участника вручную. В словарь можно добавить имена и названия, которые часто звучат на встречах.</p>
+      </details>
+      <details>
+        <summary>Нужна ли подписка на ChatGPT?</summary>
+        <p>Локальные модели работают без аккаунта OpenAI. Для облачных запросов нужен отдельный ключ OpenAI API. В разделе «Расходы» Shini показывает примерную стоимость запросов.</p>
+      </details>
+      <details id="install">
+        <summary>Как установить Shini?</summary>
+        <p>Откройте скачанный образ диска, перетащите Shini в «Программы» и откройте приложение оттуда. Если у вас уже есть Shini, сначала сохраните резервную копию библиотеки. Встречу из примера можно открыть без микрофона и загрузки моделей.</p>
+        <p>В версии 0.7.2 используется локальная подпись без Apple Developer ID. Сборка не прошла нотариализацию Apple, поэтому macOS может запретить запуск. В этом случае оставьте защиту включённой. Можно <a href="https://github.com/shinigamiyo/shini-mac#build">собрать Shini из исходников</a> или <a href="#demo" data-demo>попробовать демо</a>.</p>
+        <p>На <a href="https://github.com/shinigamiyo/shini-mac/releases/tag/v0.7.2">странице выпуска</a> есть контрольная сумма SHA-256 для проверки файла. Локальные модели скачиваются отдельно.</p>
+      </details>
+    </div>
+  </section>
+  <footer id="access">
+    <div class="wrap">
+      <div class="final">
+        <div class="endArt"><img src="/shini.svg" alt="" width="124" height="124"><svg aria-hidden="true" class="spark" viewBox="0 0 70 70"><use href="#star"/></svg></div>
+        <h2>Следующий созвон<br>запишет <span>Shini.</span></h2>
+        <p>Shini 0.7.2 для Mac с чипом Apple M1 или новее.<br>macOS 15+ · <a href="#install">Установка и ограничения</a></p>
+        <a class="action download" href="https://github.com/shinigamiyo/shini-mac/releases/download/v0.7.2/Shini-0.7.2-arm64.dmg" aria-describedby="release-status"><svg aria-hidden="true"><use href="#apple"/></svg>Скачать для Mac</a>
+      </div>
+      <div class="credits">
+        <span>Shini © 2026</span>
+        <a href="https://bolshakov-ai.vercel.app/">Разработал Владимир Большаков <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="https://bolshakov-ai.vercel.app/cases/shini-mac">Как я сделал Shini <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="https://github.com/shinigamiyo/shini-mac">GitHub <svg aria-hidden="true"><use href="#github"/></svg></a>
+        <a href="#top">Наверх ↑</a>
+      </div>
+    </div>
+  </footer>
+</main>
+</body>
+</html>

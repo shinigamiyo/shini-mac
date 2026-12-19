@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>Shini</string>
+<key>CFBundleIconFile</key><string>Shini.icns</string>
+<key>CFBundleName</key><string>Shini</string>
+<key>CFBundleIdentifier</key><string>com.shinigamiyo.shini</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.7.2</string>
+<key>CFBundleVersion</key><string>24</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Показать расписание выбранных календарей и подставить название встречи. Shini не изменяет события.</string>
+<key>NSMicrophoneUsageDescription</key><string>Записать ваш голос в отдельную дорожку выбранной встречи.</string>
+<key>NSAppleEventsUsageDescription</key><string>Для подсказок о встречах Shini проверяет адрес активной вкладки Google Chrome. Адрес не сохраняется.</string>
+<key>NSAudioCaptureUsageDescription</key><string>Записать звук собеседников для прослушивания и расшифровки.</string>
+<key>NSScreenCaptureUsageDescription</key><string>Доступ нужен для звука звонка. Изображение экрана не сохраняется.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

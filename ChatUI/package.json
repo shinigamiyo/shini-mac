@@ -1,0 +1,1 @@
+{"name":"shini-chat","private":true,"type":"module","scripts":{"build":"vite build"},"dependencies":{"@kobalte/core":"0.13.15","solid-js":"1.9.21","vite":"7.3.8","vite-plugin-solid":"2.11.17"}}
