@@ -6,12 +6,14 @@
   <strong><a href="https://github.com/shinigamiyo/shini-mac/releases/download/v0.7.2/Shini-0.7.2-arm64.dmg">Скачать для Mac</a></strong> &nbsp; · &nbsp;
   <a href="https://shini-mac.vercel.app/#demo">Попробовать демо</a> &nbsp; · &nbsp;
   <a href="#build">Собрать из исходников</a> &nbsp; · &nbsp;
-  <a href="#docs">Документация</a>
+  <a href="#docs">Документация</a> &nbsp; · &nbsp;
+  <a href="docs/architecture.md">Архитектура</a> &nbsp; · &nbsp;
+  <a href="https://bolshakov-ai.vercel.app/cases/shini-mac">Как я сделал Shini</a>
 </p>
 
-# Shini для Mac
+# Shini · Блокнот для встреч на Mac
 
-**Что решили на созвоне?** Откройте итоги встречи и нажмите на время рядом с задачей. Shini покажет, кто что сказал. Если сохранилась запись, можно сразу послушать нужную фразу.
+Shini записывает созвоны, разделяет реплики по голосам и собирает решения и задачи в конспект. Нажмите на время рядом с задачей, чтобы увидеть исходную реплику. Если сохранилась запись, можно сразу послушать этот фрагмент.
 
 [**Версия 0.7.2**](https://github.com/shinigamiyo/shini-mac/releases/tag/v0.7.2) · macOS 15+ · Apple Silicon (M1 и новее) · [Apache 2.0](LICENSE)
 
