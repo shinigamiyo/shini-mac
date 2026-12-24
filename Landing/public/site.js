@@ -32,22 +32,7 @@ function waveform(svg, count) {
   svg.append(...bars);
   return bars;
 }
-const coverWave = waveform($(".edge .signal"), 174);
-const wave = waveform($(".timeline"), 86);
-const hoverWave = $(".edge .signal");
-hoverWave.addEventListener("pointermove", e => {
-  if (reduced.matches || !fine.matches) return;
-  const x = e.offsetX / hoverWave.clientWidth * coverWave.length;
-  for (const [i,bar] of coverWave.entries()) {
-    const influence = Math.max(0, 1 - Math.abs(i-x)/15);
-    bar.style.fill = influence > 0 ? "#254ef4" : "";
-    bar.style.transform = "scaleY(" + (1 + influence) + ")";
-  }
-});
-hoverWave.addEventListener("pointerleave", () => {
-  for (const bar of coverWave) { bar.style.fill = ""; bar.style.transform = ""; }
-});
-
+const wave = waveform($(".timeline"), 100);
 // Change speed without jumping to a different phase of the spin.
 function setReelSpeed(speed) {
   for (const reel of all(".reel")) {
@@ -89,6 +74,7 @@ const lines = all(".lines li");
 const moments = lines.map(line => Number(line.querySelector("time").textContent.slice(3)));
 const player = $("#player");
 const seek = $(".seek input");
+const rate = $("#rate input");
 const duration = Number(seek.max);
 const questions = all(".questions button");
 const next = $(".next");
@@ -136,11 +122,11 @@ function selectTab(index,focus=false) {
 function play() {
   if (seconds >= duration) position(0);
   playing = true;
-  started = performance.now() - seconds*1000;
+  started = performance.now() - seconds*1000/rate.value;
   player.setAttribute("aria-label","Пауза");
   player.querySelector("use").setAttribute("href","#pause");
   ticker = setInterval(() => {
-    position((performance.now() - started)/1000);
+    position((performance.now() - started)*rate.value/1000);
     if(seconds >= duration) pause();
   }, 80);
 }
@@ -207,4 +193,109 @@ if ("IntersectionObserver" in window) {
     }
   });
   onScreen.observe($(".app"));onScreen.observe(art);
+}
+
+const speed = $("#speed");
+function showRate(open) {
+  $("#rate").hidden = !open;
+  speed.setAttribute("aria-expanded",String(open));
+  if(open) rate.focus({preventScroll:true});
+}
+speed.onclick = () => showRate($("#rate").hidden);
+rate.oninput = () => {
+  speed.textContent = rate.value.replace(".",",")+"×";
+  if(playing) started=performance.now()-seconds*1000/rate.value;
+};
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#speed,#rate")) showRate(false);
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape" && !$("#rate").hidden){showRate(false); speed.focus();}
+});
+const theme = $("#theme"), systemDark = matchMedia("(prefers-color-scheme: dark)");
+let saved;
+try { saved=localStorage.getItem("shini-theme"); } catch {}
+function paint(){
+  const night = saved ? saved==="dark" : systemDark.matches;
+  document.documentElement.dataset.mode=night?"dark":"light";
+  theme.title=night?"Включить светлую тему":"Включить тёмную тему";
+  theme.setAttribute("aria-label",theme.title);
+  $('meta[name="theme-color"]').content=night?"#0e111b":"#ffffff";
+  lake(night);
+}
+theme.onclick=()=>{
+  saved=document.documentElement.dataset.mode==="dark"?"light":"dark";
+  try{localStorage.setItem("shini-theme",saved);}catch{}
+  paint();
+};
+systemDark.addEventListener("change",paint);
+new ResizeObserver(paint).observe($(".copy"));
+paint();
+
+// A deterministic, low-resolution landscape. The waterline stays behind the demo.
+function lake(dark){
+  const c=$("canvas"), ctx=c.getContext("2d");
+  const w=c.width=Math.round(c.clientWidth/3), h=c.height=220;
+  const horizon=151, narrow=w<310;
+  let seed=136;
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+  function box(x,y,a,b,color){
+    ctx.fillStyle=color;
+    ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(a),Math.ceil(b));
+  }
+  const sky=ctx.createLinearGradient(0,0,0,horizon);
+  (dark?["#0e111b","#151e3b","#334987","#947caa"]:["#fff","#edf6ff","#bfddff","#fff2df"]).forEach((col,i)=>sky.addColorStop(i/3,col));
+  box(0,0,w,h,sky);
+  if(dark){
+    for(let i=0;i<w*.37;i++){
+      const x=rand()*w,y=rand()*105;
+      if(!narrow && Math.abs(x-w/2)>w*.28) box(x,y,1,1,rand()<.8?"#ffffff68":"#fff");
+    }
+  }
+  const sunX=w*.87,sunY=narrow?116:78;
+  for(let i=-9;i<=9;i++){
+    const r=Math.round(Math.sqrt(90-i*i)*c.clientHeight/h*w/c.clientWidth);
+    box(sunX-r,sunY+i,2*r,1,dark?"#fff1c5":"#ffbd73");
+  }
+  for(let n=0;n<19;n++){
+    const x=rand()*w,y=45+rand()*80;
+    if(Math.abs(x-w/2)<w*.23) continue;
+    for(let i=0;i<8;i++) box(x+rand()*32,y-rand()*3,rand()*19,1+rand()*2,dark?"#c8beff12":"#ffffff77");
+  }
+  const mountains=dark?["#4d5589","#303f71","#202e58"]:["#a3c4ed","#779fd7","#487ab8"];
+  mountains.forEach((col,j)=>{
+    let noise=0;
+    for(let x=0;x<w;x++){
+      noise=noise*.91+rand()*2-1;
+      const side=Math.abs(2*x/w-1);
+      const peak=1-Math.abs((x/36+j*.62)%2-1);
+      const rise=(narrow?.51:1)*(12+(side**2)*47+peak*15-j*13)+noise;
+      const y=horizon-rise;
+      box(x,y,1,Math.max(1,rise+1),col);
+      if(j===0 && peak>.65)box(x,y,1,(peak-.65)*25*rand()+1,dark?"#8686b1":"#ecf6ff");
+    }
+  });
+  box(0,horizon,w,69,dark?"#233767":"#87bfee");
+  for(let i=0;i<w*2;i++){
+    const x=rand()*w;
+    box(x,horizon+rand()*67,rand()*11,1,Math.abs(x-sunX)<10?"#ffdfa894":rand()<.5?"#fff3":"#183a741c");
+  }
+  const pine=dark?["#18264a","#0b142d","#080e1c"]:["#34639e","#20487b","#102f56"];
+  for(let j=0;j<3;j++){
+    for(let x=0;x<w;x++){
+      const edge=Math.min(x,w-x);
+      if(edge>w*(.27-j*.045)) continue;
+      const y=145+j*26+edge*.28+Math.sin(x*.12)*3;
+      box(x,y,1,h-y,pine[j]);
+      if(rand()>.26)continue;
+      const size=Math.round((7+rand()**2*(23+j*16))*(1-edge/w*2));
+      for(let k=0;k<size;k++){
+        const r=Math.floor(k*.17*(.62+(k%7)/14));
+        box(x-r,y-size+k,1+2*r,2,pine[j]);
+      }
+    }
+  }
+  for(const [x,y] of [[.126,71],[.153,67],[.17,76]]){
+    for(let i=-3;i<=3;i++)box(w*x+i,y+(narrow?44:0)+Math.max(0,2-Math.abs(i)),1,1,dark?"#cad8ff":"#35567a");
+  }
 }

@@ -1,0 +1,3 @@
+- [x] Adapt the [Apple Podcasts speed selector](https://github.com/21ar/open-ui/blob/main/guides/references/1594240226/DESIGN.md) and [Spotify player patterns](https://github.com/21ar/open-ui/blob/main/guides/apps/spotify-2a0cb6b4/DESIGN.md) with native controls. No third-party recordings or audio.
+- [x] Check desktop dark at 1280 and mobile light at 375 CSS pixels. Browser keyboard test selected 1.25x and summary, chat citation selected 00:09. Install details opened. Reduced motion enabled on mobile.
+- [x] Run python3 Tests/Landing/check.py. Verify theme persistence on the separate preview. Compare 12 public assets byte-for-byte and stream DMG through SHA-256 against docs/release.md.
