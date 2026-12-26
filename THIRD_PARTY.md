@@ -40,3 +40,7 @@ every optional backend listed by Microsoft runs on the Mac.
 - [Eigen 5.0.1 source](https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz) is available under MPL 2.0. No Eigen source changes by Shini.
 - [ONNX Runtime 1.28.2 source](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and its third-party notices accompany the runtime attribution.
 - The notices directory includes hclust-cpp, nlohmann/json, kaldi-decoder, kaldi-hmm-gmm, kaldi-native-fbank, kaldi-native-io, kaldifst, kissfft, OpenFst, simple-sentencepiece and utf8proc.
+
+## Inter variable font
+
+The workspace uses the Latin and Cyrillic subsets of [Inter](https://rsms.me/inter/), distributed under the SIL Open Font License 1.1. The [font license](ChatUI/studio/fonts/LICENSE) accompanies the sources and is included in Shini Light as `Contents/Resources/Inter-LICENSE`.

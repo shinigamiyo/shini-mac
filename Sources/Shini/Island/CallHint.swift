@@ -88,22 +88,3 @@ struct CallOffer {
         return fresh && !suppress
     }
 }
-
-extension Workspace {
-    func recordHint(_ hint: CallHint) {
-        guard !busy, sheet == nil else { return }
-        Task {
-            var active = CallHint.current()
-            if let candidate = active, candidate.chromeCandidate, prefs.chromeLinks == true {
-                active = await candidate.resolvingLink()
-            }
-            guard !busy, sheet == nil, !hiddenOverlays else { return }
-            guard active == hint else {
-                requestStart()
-                return
-            }
-            begin(title: hint.service.map { $0 + " · " + Date().formatted(date: .numeric, time: .shortened) } ?? "",
-                  project: "", pid: hint.pid, source: hint.service.map { $0 + " · " + hint.name } ?? hint.name)
-        }
-    }
-}

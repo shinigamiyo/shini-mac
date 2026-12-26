@@ -57,7 +57,7 @@ final class SpeechAudio {
         pcm.frameLength = AVAudioFrameCount(clean.count)
         clean.withUnsafeBufferPointer { samples[0].update(from: $0.baseAddress!, count: $0.count) }
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("com.shinigamiyo.shini.voice-\(getpid())_" + UUID().uuidString)
+        let dir = fm.temporaryDirectory.appendingPathComponent(AppProfile.voicePrefix + "\(getpid())_" + UUID().uuidString)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         let output = SpeechAudio(dir.appendingPathComponent("speech.m4a"), folder: dir)
         let file = try AVAudioFile(forWriting: output.url, settings: [

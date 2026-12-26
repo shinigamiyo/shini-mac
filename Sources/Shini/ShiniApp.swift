@@ -9,14 +9,14 @@ struct ShiniApp: App {
     @AppStorage("appearance") private var appearance = Appearance.light
 
     var body: some Scene {
-        Window("Shini", id: "library") {
+        Window(AppProfile.displayName, id: "library") {
             LibraryView(model: delegate.model)
-                .frame(minWidth: 850, minHeight: 570)
+                .frame(minWidth: 760, minHeight: 570)
                 .tint(Paper.ink)
                 .preferredColorScheme(appearance.scheme)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1120, height: 750)
+        .defaultSize(width: 1280, height: 854)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Настройки…") { delegate.model.showWindow(); delegate.model.optionsRequest += 1 }
@@ -25,7 +25,7 @@ struct ShiniApp: App {
             }
             RecordingCommands(model: delegate.model)
         }
-        MenuBarExtra("Shini", systemImage: delegate.model.recording ? "record.circle.fill" : "waveform") {
+        MenuBarExtra(AppProfile.displayName, systemImage: delegate.model.recording ? "record.circle.fill" : "waveform") {
             QuickMenu(model: delegate.model)
         }
     }
@@ -80,7 +80,7 @@ struct RecordingCommands: Commands {
 struct QuickMenu: View {
     @ObservedObject var model: Workspace
     var body: some View {
-        Button("Открыть Shini") { model.showWindow() }
+        Button("Открыть " + AppProfile.displayName) { model.showWindow() }
         Button(model.hiddenOverlays ? "Показать островок и панель" : "Скрыть островок и панель") {
             model.panelRequested = false
             model.showCaptions = false

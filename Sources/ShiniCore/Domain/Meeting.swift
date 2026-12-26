@@ -86,27 +86,33 @@ package enum Phase: String, Codable {
 package struct Meeting: Codable, Identifiable {
     package let id: UUID
     package let date: Date
-    package var title: String
-    package var project: String
+    package var title: String { didSet { if oldValue != title { teamDelivery = nil } } }
+    package var project: String { didSet { if oldValue != project { teamDelivery = nil } } }
     package let source: String
     package var phase = Phase.writing
     package var duration: Double = 0
     package var clips: [Clip] = []
     package var flags: [Flag] = []
-    package var lines: [Line] = []
+    package var lines: [Line] = [] { didSet { teamDelivery = nil } }
     package var speakerMarks: [SpeakerMark]?
     package var chapters: [Chapter]?
     package var topics: [SummaryTopic]?
-    package var questions: [String]?
+    package var questions: [String]? { didSet { if oldValue != questions { teamDelivery = nil } } }
     package var overview = "" {
-        didSet { if overview.isEmpty { topics = nil; questions = nil } }
+        didSet {
+            if oldValue != overview { teamDelivery = nil }
+            if overview.isEmpty { topics = nil; questions = nil }
+        }
     }
     package var occurrence: String?
     package var personal: Set<UUID>?
     package var excluded: Set<UUID>?
     package var finished: Set<UUID>?
     package var notes = ""
-    package var decisions: [Decision] = []
+    package var decisions: [Decision] = [] { didSet { teamDelivery = nil } }
+    // A user report, separate from the receipts returned by integrations.
+    // Private notes, bookmarks and local completion marks are not part of this text.
+    package var teamDelivery: TeamDelivery?
     package var receipts: [Receipt] = []
     package var warnings: [String] = []
 

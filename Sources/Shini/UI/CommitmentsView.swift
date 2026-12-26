@@ -66,7 +66,7 @@ struct CommitmentsView: View {
                                 if shown {
                                     Text(line.plainText).foregroundStyle(.secondary).textSelection(.enabled)
                                 }
-                                Button(page.title) { model.selected = page.id; model.sheet = nil }.buttonStyle(.link)
+                                Button(page.title) { model.showMeeting(page.id) }.buttonStyle(.link)
                             }
                         }.padding(.vertical, 7)
                     }

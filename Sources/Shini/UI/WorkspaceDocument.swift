@@ -16,13 +16,18 @@ struct WorkspaceDocument {
     let searchRequest: Int
     let settingsRequest: Int
     let anchor: String
+    var agenda: Agenda? = nil
+    var openDocument = false
+    var agendaReminders = true
+    var autoReview = false
     let fallback: () -> Void
     let action: (String, String) -> Void
 
     var version: String {
         [model.documentRevision.uuidString, model.selected?.uuidString ?? "", filter, project,
          query, model.reading.rawValue, appearance.rawValue, String(model.busy),
-         String(searchRequest), String(settingsRequest)].joined(separator: "\u{1f}")
+         String(searchRequest), String(settingsRequest), agenda?.version.uuidString ?? "", String(agendaReminders),
+         String(autoReview)].joined(separator: "\u{1f}")
     }
 
     var snapshot: Fields {
@@ -32,13 +37,27 @@ struct WorkspaceDocument {
                 return ["id": m.id.uuidString, "title": m.title == auto ? "Встреча в " + m.date.formatted(date: .omitted, time: .shortened) : m.title,
                         "date": m.date.formatted(.dateTime.day().month(.abbreviated)),
                         "status": m.nextProcessingStep?.title ?? (m.overview.isEmpty ? m.phase.rawValue : "Итоги готовы"),
-                        "audio": m.hasAudio, "warning": !m.warnings.isEmpty, "project": m.project]
+                        "created": m.date.timeIntervalSince1970 * 1000, "duration": stamp(m.duration), "audio": m.hasAudio, "warning": !m.warnings.isEmpty, "project": m.project]
             },
             "projects": Set(model.meetings.map(\.project)).sorted(), "project": project,
             "total": model.meetings.count, "filter": filter, "query": query,
             "settings": settings, "anchor": anchor, "focus": searchRequest, "options": settingsRequest,
             "busy": model.busy, "updates": model.ledger.pendingUpdates(in: model.meetings).count
         ]
+        data["team"] = model.teamSnapshot
+        data["today"] = agenda?.items.map(\.display) ?? []
+        data["calendarReady"] = agenda?.connected == true && agenda?.calendars.contains(where: { agenda?.selected.contains($0.calendarIdentifier) == true }) == true
+        data["reminders"] = agendaReminders
+        data["autoReview"] = autoReview
+        data["openDocument"] = openDocument
+        data["incomplete"] = model.skipped > 0
+        data["decided"] = model.skipped > 0 ? [] : model.ledger.records.compactMap { row -> Fields? in
+            guard row.project == project, !project.isEmpty, model.ledger.current(row.decision),
+                  let m = model.meetings.first(where: { $0.id == row.meeting }),
+                  !model.ledger.blocked(row.decision, in: m) else { return nil }
+            return ["meeting": row.meeting.uuidString, "title": m.title, "text": row.decision.action,
+                    "line": row.decision.evidence.uuidString, "date": row.date.formatted(.dateTime.day().month(.wide))]
+        }
         if let page = model.current { data["page"] = document(page) }
         return data
     }

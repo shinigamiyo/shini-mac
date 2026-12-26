@@ -1,11 +1,13 @@
-import mascot from "../Packaging/Shini.svg?raw";
+import { Rail, Day, badge } from "./studio/Day";
+import { Library } from "./studio/Library";
+import { Queue, Recap } from "./studio/Review";
 import { createSignal, createMemo, createEffect, For, Show, onMount, onCleanup, untrack } from "solid-js";
 import { Button } from "@kobalte/core/button";
 
 import { Popover } from "@kobalte/core/popover";
-import { Menu, ChoiceStrip as Strip, IconButton, SearchField } from "./controls";
+import { Menu, ChoiceStrip as Strip, IconButton } from "./controls";
 import { Catalog } from "./catalog";
-import { TranscriptFilters, Projects, speakerColor } from "./filters";
+import { TranscriptFilters, speakerColor } from "./filters";
 import { Settings } from "./settings";
 import { Glyph, desk, state, post } from "./bridge";
 
@@ -49,6 +51,7 @@ function MeetingMenu() {
     ].filter(Boolean);
     return [
       ["Изменить встречу и заметки…",()=>post("edit"),false,"pencil"],
+      m.decisions.length && ["Решения и версии…",()=>post("decisions"),false,"folder"],
       m.overview && ["Обновить конспект…",()=>post("refresh"),!m.refresh,"sparkles"],
       tools.length===1 ? tools[0] : tools.length && {group:"Голоса и текст",icon:"users",items:tools},
       {group:"Экспорт и копирование",icon:"file-down",items:[
@@ -64,144 +67,58 @@ function MeetingMenu() {
       ]} : ["Удалить встречу…",()=>post("remove"),!m.remove,"trash-2",true]
     ];
   });
-  return <Menu grouped class="meetingActions" label="Действия со встречей" items={items()}/>;
+  return <Menu grouped disabled={desk().busy} class="meetingActions" label="Действия со встречей" items={items()}/>;
 }
-function Sidebar() {
-  const [query, change] = createSignal(desk().query);
-  function search(text) { change(text); post("search",text); }
-  createEffect(() => { if (!desk().query && document.activeElement!==librarySearch) change(""); });
-  function move(e) {
-    if (e.defaultPrevented || e.target.closest('[role="menu"]') || !["ArrowDown","ArrowUp"].includes(e.key)) return;
-    e.preventDefault();
-    const rows = [...document.querySelectorAll(".meetingLink")];
-    const index = rows.findIndex(r=>r.getAttribute("aria-current")==="true");
-    const row = rows[Math.max(0,Math.min(rows.length-1,index+(e.key==="ArrowUp"?-1:1)))];
-    row?.click(); row?.focus();
-  }
-  return <aside>
-    <div class="brand"><span class="mark" aria-hidden="true" innerHTML={mascot}/>Shini
-      <IconButton icon={state().dark?"sun":"moon"} label="Сменить тему" onClick={()=>post("theme",state().dark?"Светлая":"Тёмная")}/>
-    </div>
-    <Button class="primary record" disabled={desk().busy} onClick={()=>post("record")}><div class="rec"/>Новая запись<kbd>⌘N</kbd></Button>
-    <For each={[["arrow-down-to-line","Импорт записи","import"],["calendar-days","Календарь","agenda"],["list-checks","Мои обещания","commitments"]]}>{([icon,title,key]) =>
-      <Button class="nav" disabled={desk().busy} onClick={()=>post(key)}><Glyph name={icon}/>{title}</Button>
-    }</For>
-    <Show when={desk().updates}><Button class="nav" onClick={()=>post("updates")}>Обновления · {desk().updates}</Button></Show>
-    <div class="listTitle">Встречи <small>{desk().items.length}</small>
-      <div class="spacer"/>
-      <Show when={desk().projects.length>1 || desk().project}><Projects/></Show>
-      <Menu label="Действия с библиотекой" items={[
-        ["Черновики решений",()=>post("filter","Черновики")],["Обновления агентам",()=>post("updates")],
-        ["Веб-кабинет всех встреч…",()=>post("archive","web")],["Архив JSON…",()=>post("archive","json")]
-      ]}/>
-    </div>
-    <SearchField label="Поиск по встречам" inputRef={el => librarySearch=el} value={query()} change={search} hint="⌘F"/>
-    <Strip label="Состояние встреч" items={["Все","Без текста","Без итогов"]} active={desk().filter} choose={v=>post("filter",v)}/>
-    <Show when={desk().project}><Button class="link applied" title={"Все проекты · "+desk().project} onClick={()=>post("folder","")}><Glyph name="folder"/><span>{desk().project}</span><Glyph name="x"/></Button></Show>
-    <Show when={desk().filter==="Черновики"}><Button class="link applied" onClick={()=>post("filter","Все")}>Черновики<Glyph name="x"/></Button></Show>
-    <div class="meetings" onKeyDown={move} onContextMenu={e=>{
-      const key=e.target.closest(".meetingRow")?.querySelector(".rowActions");
-      if(key){e.preventDefault();key.click()}
-    }}>
-      <For each={desk().items}>{item => <div class="meetingRow" classList={{chosen:item.id===page()?.id && !settings()}}>
-        <Button class="meetingLink" title={item.project+" · "+item.title} aria-current={item.id===page()?.id}
-          onClick={()=>{configure("");post("select",item.id)}}>
-          <Glyph name={item.warning?"triangle-alert":item.audio?"audio-lines":"file-text"}/>
-          <div><b>{item.title}</b><small>{item.date} · {item.status}</small></div>
-        </Button>
-        <Menu class="rowActions" label={"Действия · "+item.title} items={[
-          ["Открыть встречу",()=>post("select",item.id)],
-          ["Изменить встречу…",()=>post("rowEdit",item.id)],
-          ["Сохранить Markdown…",()=>post("rowSave",item.id)],
-          item.audio && ["Показать аудио",()=>post("rowAudio",item.id)],
-          item.audio && ["Удалить аудио…",()=>post("rowRemoveAudio",item.id)],
-          ["Удалить встречу…",()=>post("rowRemove",item.id)]
-        ]}/>
-      </div>}</For>
-      <Show when={!desk().items.length}><p>{desk().total?"Совпадений нет":"Здесь появятся записи"}</p></Show>
-    </div>
-    <Button class="nav settingsKey" aria-pressed={!!settings()} onClick={()=>options()}><Glyph name="settings"/>Настройки<kbd>⌘,</kbd></Button>
-  </aside>;
-}
-
-function MeetingMark() {
-  return <Button class="meetingMark" aria-label="Метки и заметки" onClick={()=>page().flags.length?navigate("Метки"):post("edit")}>
-    <span aria-hidden="true" innerHTML={mascot}/>
-  </Button>;
-}
-
 function filteredLines() {
   const query = term().trim().toLowerCase();
   return page().lines.filter(l=>(!person() || l.key===person()) &&
     (!query || (l.name+" "+l.text).toLowerCase().includes(query)));
 }
 
-function Header() {
+function Header(p) {
   const [editing, edit] = createSignal(false);
   let title;
-  createEffect(()=>{ page().id; edit(false); });
+  const tabs=()=>[page().overview && "Итоги","Заметки","Расшифровка"].filter(Boolean);
   return <>
-    <header>
+    <div class="docTop">
+      <Button class="subtle" onClick={p.back}><Glyph name="arrow-left"/>{p.from}</Button>
+      <div class="spacer"/>
+      <Button class="outline" aria-pressed={panel()==="chat"} onClick={()=>navigate(panel()==="chat"?(page().overview?"Итоги":"Транскрипция"):"chat")}>
+        <Glyph name="sparkles"/>{panel()==="chat"?"Закрыть чат":"Спросить ИИ"}
+      </Button>
+      <MeetingMenu/>
+    </div>
+    <div class="meetingHeading">
       <div class="headline">
-        <div class="meta"><Glyph name="folder"/>{page().project}</div>
-        <Show when={editing()} fallback={<Button class="title" title="Переименовать встречу" onClick={()=>{edit(true);title?.select()}}>
+        <Show when={editing()} fallback={<Button class="title" disabled={desk().busy} title="Переименовать встречу" onClick={()=>{edit(true);title?.select()}}>
           <span>{page().title}</span><Glyph name="pencil"/></Button>}>
           <input ref={title} class="title" aria-label="Название встречи" value={page().title}
             onBlur={()=>edit(false)} onKeyDown={e=>{
               if(e.key==="Escape") edit(false);
-              if(e.key==="Enter" && e.currentTarget.value.trim()){post("title",e.currentTarget.value);edit(false)}
+              if(e.key==="Enter" && !desk().busy && e.currentTarget.value.trim()){post("title",e.currentTarget.value);edit(false)}
             }}/>
         </Show>
-        <div class="date">{[page().date,page().source,page().audio?page().duration:page().phase].filter(Boolean).join("   ·   ")}</div>
+        <div class="date">{[page().date,page().source,page().seconds?Math.ceil(page().seconds/60)+" мин":null,page().project].filter(Boolean).join("　·　")}</div>
       </div>
-      <MeetingMark/><Show when={page().id} keyed>{_id=> <MeetingMenu/>}</Show>
-    </header>
-    <div class="tabs">
-      <For each={[page().overview && "Итоги","Транскрипция","chat",page().decisions.length && "В проект",page().flags.length && "Метки"].filter(Boolean)}>{tab =>
-        <Button aria-pressed={tab===panel()} onClick={()=>navigate(tab)}>
-          <Show when={tab==="chat"} fallback={tab}><Glyph name="message-circle"/>ИИ-чат</Show>
-        </Button>
-      }</For>
+    </div>
+    <div class="docTabs">
+      <Strip class="readingTabs" label="Встреча" items={tabs()}
+        active={panel()==="Транскрипция"?"Расшифровка":panel()} choose={t=>navigate(t==="Расшифровка"?"Транскрипция":t)}/>
       <div class="spacer"/>
       <Show when={panel()==="Транскрипция"}>
         <IconButton icon={searching()?"x":"search"} label="Поиск по тексту" onClick={()=>{find("");showSearch(!searching());document.querySelector(".lineQuery")?.focus()}}/>
       </Show>
+      <Show when={panel()==="Итоги" && badge(desk().team.review?.status)}>
+        <span class="pill" classList={{accepted:desk().team.review.status!=="draft"}}><Glyph name="file-pen-line"/>{badge(desk().team.review.status)}</span>
+      </Show>
       <Show when={["Итоги","Транскрипция"].includes(panel())}>
         <IconButton icon="copy" label={panel()==="Итоги"?"Скопировать конспект":"Скопировать видимые реплики"}
-          disabled={panel()==="Транскрипция" && !filteredLines().length}
+          disabled={desk().busy || panel()==="Транскрипция" && !filteredLines().length}
           onClick={()=>panel()==="Итоги"?post("copyRecap"):post("copyLines",filteredLines().map(l=>l.id).join(","))}/>
       </Show>
     </div>
     <Show when={page().hit && panel()!=="chat"}><Button class="link snippet" onClick={()=>reveal(page().hit)}>В расшифровке · {page().snippet}</Button></Show>
   </>;
-}
-
-function Point(p) {
-  return <div class="point">
-    <div>
-      <Show when={p.full}><b>{p.item.title}</b><small> · {p.item.status}</small></Show>
-      <p>{p.item.text}</p>
-      <small>{[p.item.owner,p.item.due].filter(Boolean).join(" · ")}</small>
-    </div>
-    <Show when={p.item.time}><Button class="time" onClick={()=>reveal(p.item.line)}>{p.item.time}</Button></Show>
-  </div>;
-}
-function Recap() {
-  return <div class="recap">
-    <Show when={page().skipped}><p>Архив неполный. Проверьте версии решений в проекте.</p></Show>
-    <p class="lead">{page().overview}</p>
-    <Show when={page().topics.length}><h2>Что обсудили</h2>
-      <For each={page().topics}>{t=><><h3>{t.title}</h3><p>{t.text}</p></>}</For>
-    </Show>
-    <Show when={!page().topics.length && page().chapters.length}><h2>Ход встречи</h2>
-      <For each={page().chapters}>{item=><Point item={item}/>}</For>
-    </Show>
-    <For each={page().groups}>{group=><><h2>{group.title}</h2><For each={group.items}>{item=><Point item={item}/>}</For></>}</For>
-    <Show when={page().questions.length}><h2>Открытые вопросы</h2>
-      <ul><For each={page().questions}>{q=><li>{q}</li>}</For></ul>
-    </Show>
-    <Show when={page().notes}><h2>Мои заметки</h2><p>{page().notes}</p></Show>
-  </div>;
 }
 
 function Transcript() {
@@ -235,7 +152,7 @@ function Transcript() {
           <Button class="time" disabled={!page().audio} onClick={()=>post("play",String(l.at))}>{l.time}</Button>
           <div>
             <Show when={starts() || l.mixed || l.reviewVoice}>
-              <Button class="speaker" onClick={()=>post("correct",l.id)}><div class="dot" style={{background:speakerColor(people().findIndex(r=>r[0]===l.key))}}/>{l.name}{l.mixed?" · проверить голоса":""}
+              <Button class="speaker" disabled={desk().busy} onClick={()=>post("correct",l.id)}><div class="dot" style={{background:speakerColor(people().findIndex(r=>r[0]===l.key))}}/>{l.name}{l.mixed?" · проверить голоса":""}
                 <Show when={l.reviewVoice}><span class="voiceHint">Есть подсказка имени</span></Show>
               </Button>
             </Show>
@@ -263,7 +180,7 @@ function Transcript() {
 
 function Document(p) {
   return <div class="paper">
-    <Header/>
+    <Header back={p.back} from={p.from}/>
     <Show when={page().warnings.length && panel()!=="chat"}>
       <details class="warning"><summary>Проверить запись · {page().warnings.length}</summary>
         <p>{page().warnings.join("\n")}</p><Button onClick={()=>post("access")}>Проверить доступ</Button>
@@ -277,12 +194,11 @@ function Document(p) {
       <p.chat/>
     </Show>
     <Show when={panel()==="Транскрипция"}><Transcript/></Show>
-    <Show when={panel()==="Итоги"}><div class="scroll"><Recap/></div></Show>
-    <Show when={panel()==="В проект"}><div class="scroll">
-      <Button class="primary" onClick={()=>post("decisions")}>Проверить решения и версии</Button>
-      <For each={page().decisions}>{item=><Point full item={item}/>}</For>
-    </div></Show>
-    <Show when={panel()==="Метки"}><div class="scroll">
+    <Show when={panel()==="Итоги" && desk().team.review}><Recap reveal={reveal}/></Show>
+    <Show when={panel()==="Заметки"}><div class="scroll personal">
+      <div class="sectionLabel"><h2>Личные заметки</h2><IconButton icon="pencil" disabled={desk().busy} label="Редактировать заметки" onClick={()=>post("edit")}/></div>
+      <p>{page().notes||"Добавьте заметку. В текст для команды она не попадёт."}</p>
+      <Show when={page().flags.length}><h2>Метки</h2></Show>
       <For each={page().flags}>{item=><div class="point">
         <Button class="time" disabled={!page().audio} onClick={()=>post("play",String(item.at))}>{item.time}</Button>
         <p>{item.text}</p><Show when={item.line}><Button class="link" onClick={()=>reveal(item.line)}>К реплике</Button></Show>
@@ -307,9 +223,30 @@ export function ModelButton() {
 }
 export function Workspace(p) {
   let previous, overview, request, focus;
+  const [route,go]=createSignal(desk().openDocument?"meeting":"Сегодня");
+  const [from,back]=createSignal("Все встречи");
+  const [size,resize]=createSignal(window.innerWidth);
+  const [small,collapse]=createSignal(false);
+  const [drawer,expand]=createSignal(false);
+  const compact=()=>size()<=945;
+  function toggle() { if(compact())expand(!drawer());else collapse(!small()); }
+  function showRoute(name,project="") {
+    configure("");go(name);expand(false);
+    post("panel","home");
+    post("projectView",project);
+  }
+  function leave() { post("panel","home");go(from()); }
+  function folder(project) { showRoute("Все встречи",project); }
+  function open(id,line="") { post("openItem",id+"|"+line); }
   function focusSearch() {
-    const field = settings() ? document.querySelector(".prefsSearch input") : librarySearch;
-    field?.focus(); field?.select();
+    if (!settings()) {
+      if(route()!=="Все встречи")folder("");
+      expand(false);
+    }
+    queueMicrotask(()=>{
+      const field = settings() ? document.querySelector(".prefsSearch input") : librarySearch;
+      field?.focus(); field?.select();
+    });
   }
   createEffect(()=>{
     const d=desk(), m=d.page;
@@ -317,44 +254,54 @@ export function Workspace(p) {
       if(previous!==m?.id || overview!==m?.overview){
         previous=m?.id;overview=m?.overview;
         clearFilters();focusLine("");
-        navigate(m?.overview?"Итоги":"Транскрипция");
-        queueMicrotask(()=>{document.querySelector(".paper .scroll")?.scrollTo(0,0);
-          document.querySelector(".chosen")?.scrollIntoView({block:"nearest"})});
+        setPanel(m?.overview?"Итоги":"Транскрипция");
+        if(!m && route()==="meeting")go("Все встречи");
+        queueMicrotask(()=>document.querySelector(".paper .scroll")?.scrollTo(0,0));
       }
-      if(panel()==="Метки" && !m?.flags.length) navigate("Транскрипция");
-      if(request!==d.options && d.options) options();
+      if(request!==d.options && d.options && (request!==undefined || !d.openDocument)) options();
       request=d.options;
       if(focus!==d.focus && d.focus){
         if(d.anchor==="find"){focusSearch()}
-        else if(d.anchor && m) reveal(d.anchor);
+        else if(d.anchor && m) {
+          if(route()!=="meeting")back(route());
+          expand(false);go("meeting");
+          if(d.anchor==="open")navigate(m.overview?"Итоги":"Транскрипция");
+          else reveal(d.anchor);
+        }
       }
       focus=d.focus;
     });
   });
   const hotkey=e=>{
-    if(e.metaKey && e.key.toLowerCase()==="f"){e.preventDefault();focusSearch()}
-    if(!e.defaultPrevented && e.key==="Escape" && settings() && !document.querySelector(".surface")) navigate(panel());
+    if(document.querySelector("dialog[open]"))return;
+    if(e.metaKey && ["k","f"].includes(e.key.toLowerCase())){e.preventDefault();focusSearch()}
+    if(!e.defaultPrevented && e.key==="Escape" && !document.querySelector(".surface")){
+      if(drawer())expand(false);
+      else if(settings())navigate(panel());
+      else if(route()==="meeting" && !e.target.closest("input,textarea,[contenteditable]"))leave();
+    }
   };
-  onMount(()=>window.addEventListener("keydown",hotkey));
-  onCleanup(()=>window.removeEventListener("keydown",hotkey));
-  return <div class="workspace" classList={{configuring:!!settings()}}>
+  const measure=()=>{resize(window.innerWidth);expand(false)};
+  onMount(()=>{window.addEventListener("keydown",hotkey);window.addEventListener("resize",measure)});
+  onCleanup(()=>{window.removeEventListener("keydown",hotkey);window.removeEventListener("resize",measure)});
+  return <div class="workspace studio" classList={{configuring:!!settings(),folded:small()||compact(),drawer:drawer()}}>
     <Show when={!settings()} fallback={<Settings section={settings()} choose={configure} close={()=>navigate(panel())}/>}>
-      <Sidebar/>
-      <Show when={page()} fallback={<div class="welcome">
-        <TapePlaceholder/>
-        <h1>{desk().total?"Совпадений нет":"Первая встреча"}</h1>
-        <Show when={!desk().total} fallback={<Button class="link" onClick={()=>post("reset")}>Все встречи</Button>}>
-          <p>Начните запись или импортируйте аудиофайл.</p>
-          <Button class="link" onClick={()=>post("example")}>Открыть пример</Button>
-          <Button onClick={()=>post("access")}>Проверить доступ</Button>
-        </Show>
-      </div>}>
-        <Document chat={p.chat}/>
+      <Show when={drawer()}><button class="railScrim" onClick={()=>expand(false)} aria-label="Закрыть меню"/></Show>
+      <Show when={!(compact()||small()) || drawer()}>
+        <Rail route={route()} toggle={toggle} search={focusSearch} go={showRoute} folder={folder} options={()=>{expand(false);options()}}/>
       </Show>
+      <div class="canvas" inert={drawer()?true:undefined}>
+        <Show when={small()||compact()}><IconButton class="unfold" label="Показать меню" icon="panel-left" onClick={toggle}/></Show>
+        <Show when={route()==="Сегодня"}><Day open={open} options={options} folder={folder}/></Show>
+        <Show when={route()==="Все встречи"}><Library open={open} folder={folder} searchRef={el=>librarySearch=el}/></Show>
+        <Show when={route()==="Задачи"||route()==="На проверку"}><Queue tasks={route()==="Задачи"} open={open}/></Show>
+        <Show when={route()==="meeting" && page()?.id} keyed>{id=>
+          <Document chat={p.chat} from={from()} back={leave}/>
+        }</Show>
+      </div>
     </Show>
   </div>;
 }
-function TapePlaceholder(){return <Glyph name="audio-lines"/>}
 
 const [audio,playing] = createSignal({at:0,active:false});
 window.playback = (at,active,error)=>playing({at,active,error});

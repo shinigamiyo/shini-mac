@@ -11,15 +11,16 @@ import ScreenCaptureKit
         precondition(isolated.lastPathComponent.hasPrefix("check-home.") && root.hasPrefix(prefix))
         let model = Workspace()
         precondition(model.meetings.isEmpty && model.skipped == 0)
-        model.addExample()
-        model.addExample()
+        let exportPage = Meeting(title: "Экспорт", project: "Тест", source: "Fixture")
+        var savedPage = exportPage
+        savedPage.phase = .textOnly
+        try model.library.prepare(exportPage.id)
+        try model.library.save(savedPage)
+        try model.library.save(savedPage)
         let saved = try model.library.load()
-        precondition(saved.meetings.count == 1 && saved.skipped == 0)
-        let example = saved.meetings[0]
-        precondition(example.title == "Запуск кабинета" && !example.hasAudio)
-        precondition(example.lines.count == 8 && example.decisions.count == 3)
+        precondition(saved.meetings.count == 1 && saved.skipped == 0 && !saved.meetings[0].hasAudio)
         let exported = try Export.archive(saved.meetings, ledger: model.ledger, reviewComplete: true)
-        precondition(String(decoding: exported, as: UTF8.self).contains(example.title))
+        precondition(String(decoding: exported, as: UTF8.self).contains(exportPage.title))
         var interrupted = Meeting(title: "Interrupted", project: "Test", source: "Fixture")
         interrupted.phase = .writing
         try model.library.prepare(interrupted.id)
@@ -32,7 +33,7 @@ import ScreenCaptureKit
         precondition(opened.meetings.first { $0.id == interrupted.id }?.phase == .interrupted)
         let untouched = try Data(contentsOf: invalid)
         precondition(opened.skipped == 1 && untouched == Data("invalid".utf8))
-        print("PASS isolated demo, duplicate guard, export, interrupted and corrupt documents")
+        print("PASS empty library, repeated save, export, interrupted and corrupt documents")
         var first = Meeting(title: "Выбрана", project: "Тест", source: "Chrome")
         first.overview = "CURRENT_BODY"
         first.lines = (0..<6).map { i in
@@ -50,6 +51,11 @@ import ScreenCaptureKit
         let view = WorkspaceDocument(model: model, visible: model.meetings, filter: "Все",
             project: "", query: "", appearance: .light, searchRequest: 0, settingsRequest: 0,
             anchor: "", fallback: {}, action: { _, _ in })
+        var enabled = view
+        enabled.autoReview = true
+        precondition(enabled.version != view.version && enabled.snapshot["autoReview"] as? Bool == true)
+        precondition(view.snapshot["autoReview"] as? Bool == false)
+        print("PASS automatic review changes refresh the existing settings view")
         let json = try JSONSerialization.data(withJSONObject: view.snapshot)
         let text = String(decoding: json, as: UTF8.self)
         precondition(text.contains("CURRENT_BODY") && !text.contains("UNSELECTED_"))

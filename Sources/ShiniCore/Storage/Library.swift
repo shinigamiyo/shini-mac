@@ -8,8 +8,7 @@ package struct Library: Sendable {
     package let base: URL
 
     package init() {
-        base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Shini/Meetings", isDirectory: true)
+        base = AppProfile.support.appendingPathComponent("Meetings", isDirectory: true)
     }
 
     package func home(_ id: UUID) -> URL {

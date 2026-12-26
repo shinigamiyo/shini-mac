@@ -34,7 +34,7 @@ struct UpdatesSheet: View {
                             Text(description(active)).foregroundStyle(Paper.ink)
                             if let meeting = model.meetings.first(where: { $0.id == item.current.meeting }) {
                                 HStack {
-                                    Button("Открыть встречу") { model.selected = meeting.id; model.sheet = nil }
+                                    Button("Открыть встречу") { model.showMeeting(meeting.id) }
                                     Spacer()
                                     if item.held { Text("Есть черновик").foregroundStyle(.orange) }
                                     Button("Проверить пакет…") {

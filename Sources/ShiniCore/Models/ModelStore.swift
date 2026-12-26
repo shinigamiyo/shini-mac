@@ -43,7 +43,7 @@ struct PackStorage {
     var bytes: Int64 { sources.flatMap(\.files).reduce(0) { $0 + $1.size } }
     private var version: String { sources.map(\.revision).joined(separator: "\n") }
     private var base: URL {
-        URL.applicationSupportDirectory.appendingPathComponent("Shini/Models", isDirectory: true)
+        AppProfile.support.appendingPathComponent("Models", isDirectory: true)
     }
     var folder: URL { base.appendingPathComponent(rawValue, isDirectory: true) }
     package var exists: Bool { FileManager.default.fileExists(atPath: folder.path) }

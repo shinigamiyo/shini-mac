@@ -72,7 +72,8 @@ export function Menu(p) {
     </DropdownMenu.Item>;
   }
   return <DropdownMenu open={opened()} onOpenChange={showMenu} placement="bottom-end" gutter={5} modal={false}>
-    <DropdownMenu.Trigger onClick={e => {
+    <DropdownMenu.Trigger disabled={p.disabled} onClick={e => {
+      if (p.disabled) return;
       if (!e.detail && e.currentTarget.dataset.pointerType !== "touch") showMenu(!opened());
     }} class={"menuKey " + (p.class || "")} title={p.label} aria-label={p.label}>
       <Show when={p.title}><span>{p.title}</span></Show><Glyph name={p.title ? "chevron-down" : "ellipsis"}/>

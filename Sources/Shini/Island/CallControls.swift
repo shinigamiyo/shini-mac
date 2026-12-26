@@ -79,11 +79,9 @@ struct CallControls: View {
                     .multilineTextAlignment(.center).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     if hint.service != nil { Button("Позже", action: dismiss).buttonStyle(SoftKey()) }
-                    Button(allowed ? "Начать запись" : "Проверить доступ", systemImage: allowed ? "record.circle" : "lock.open") {
-                        if allowed { model.recordHint(hint) } else { model.requestStart() }
+                    Button(allowed ? "Настроить запись" : "Проверить доступ", systemImage: allowed ? "record.circle" : "lock.open") {
+                        model.requestStart()
                     }.buttonStyle(SoftKey(stop: true))
-                    Button("Выбрать источник", systemImage: "slider.horizontal.3") { model.requestStart() }
-                        .labelStyle(.iconOnly).buttonStyle(SoftKey()).help("Источник и микрофон")
                 }
             } else {
                 Button("Начать запись", systemImage: "record.circle") { model.requestStart() }

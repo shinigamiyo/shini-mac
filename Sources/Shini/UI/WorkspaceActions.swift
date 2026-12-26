@@ -14,6 +14,7 @@ extension Workspace {
         if action == "cancelJob" { job?.cancel(); return }
         if action == "dismissNotice" { notice = nil; return }
         guard !busy else { return }
+        if handleTeamAction(action, value) { return }
         switch action {
         case "rowEdit","rowSave","rowAudio","rowRemoveAudio","rowRemove":
             guard let m = meetings.first(where: { $0.id.uuidString == value }) else { return }
@@ -21,9 +22,14 @@ extension Workspace {
             if action == "rowSave" { sheet = .export([m], .markdown) }
             if action == "rowAudio", m.hasAudio { NSWorkspace.shared.open(library.audio(m.id)) }
             if action == "rowRemoveAudio", m.hasAudio { sheet = .remove(m, audioOnly: true) }
-            if action == "rowRemove", deletable(m) { sheet = .remove(m, audioOnly: false) }
+            if action == "rowRemove" {
+                guard deletable(m) else {
+                    notice = "Встреча связана с историей решений. Можно удалить только её аудио."
+                    return
+                }
+                sheet = .remove(m, audioOnly: false)
+            }
         case "record": requestStart()
-        case "example": if meetings.isEmpty { addExample() }
         case "access": sheet = .access
         case "import": sheet = .importFile
         case "agenda": sheet = .agenda

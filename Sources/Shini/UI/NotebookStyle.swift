@@ -179,7 +179,7 @@ struct DeadlineNote: View {
 #Preview("Заголовок встречи") {
     HStack {
         ShiniMark()
-        MeetingTitle(title: "Запуск кабинета")
+        MeetingTitle(title: "Встреча")
         TapeButton {}
     }.padding()
 }

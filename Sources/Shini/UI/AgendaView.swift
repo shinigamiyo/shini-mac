@@ -12,7 +12,9 @@ struct AgendaView: View {
 
     var body: some View {
         if let item = preparing {
-            StartSheet(model: model, project: project, title: item.title, occurrence: item.id)
+            let join: (() -> Void)? = item.link.map { url in { _ = NSWorkspace.shared.open(url) } }
+            StartSheet(model: model, project: project.isEmpty ? item.calendar : project, title: item.title,
+                       occurrence: item.id, context: item.service + "  ·  " + item.clock, withoutCapture: join, join: join)
         } else {
             HStack(alignment: .top, spacing: 22) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -92,7 +94,7 @@ struct AgendaView: View {
                 .foregroundStyle(.secondary).font(.caption.monospacedDigit())
             Text(item.title).font(.headline)
             HStack {
-                if let page = model.meetings.first(where: { $0.occurrence == item.id }) {
+                if let page = model.meetings.first(where: { $0.recordedOccurrence == item.id }) {
                     Button("Открыть запись") { open(page) }
                 } else {
                     Button("К звонку") { preparing = item }.buttonStyle(ActionKey(primary: true))
@@ -104,7 +106,6 @@ struct AgendaView: View {
     }
 
     private func open(_ page: Meeting) {
-        model.selected = page.id
-        model.sheet = nil
+        model.showMeeting(page.id)
     }
 }

@@ -18,8 +18,14 @@ struct Readout {
     var elapsed = 0.0
     var micMuted = false
     var signals: [Side: Signal] = [:]
+    var microphoneOnly = false
+
+    func expects(_ side: Side) -> Bool {
+        side == .microphone ? !micMuted : !microphoneOnly
+    }
+
     var warning: String? {
-        Side.allCases.filter { $0 != .microphone || !micMuted }.compactMap { side in
+        Side.allCases.filter(expects).compactMap { side in
             (signals[side] ?? Signal()).problem(at: elapsed).map { "\(side.rawValue) · \($0)" }
         }.first
     }
@@ -27,7 +33,7 @@ struct Readout {
 
 /// All mutable recording data lives on one queue. SCStream and the UI communicate
 /// through snapshots, never through unbounded arrays of sample buffers.
-final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
+final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     private let queue = DispatchQueue(label: "com.shini.audio", qos: .userInitiated)
     private let finishing = DispatchGroup()
     private let folder: URL
@@ -35,6 +41,9 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     private let onFailure: (Error) -> Void
     private let onPart: (Clip) -> Void
     private var stream: SCStream?
+    let microphoneOnly: Bool
+    private let room = RoomInput()
+
     private var writers: [Side: ChannelWriter] = [:]
     private var state = Readout()
     private let meter = EchoMeter()
@@ -43,9 +52,11 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     private var closed = false
     private var failure: Error?
 
-    init(folder: URL, limit: Double? = nil, part: @escaping (Clip) -> Void, failed: @escaping (Error) -> Void) {
+    init(folder: URL, limit: Double? = nil, microphoneOnly: Bool = false, part: @escaping (Clip) -> Void, failed: @escaping (Error) -> Void) {
         self.folder = folder
         self.limit = limit
+        self.microphoneOnly = microphoneOnly
+        self.state.microphoneOnly = microphoneOnly
         onPart = part
         onFailure = failed
     }
@@ -69,7 +80,12 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     @MainActor
-    func start(filter: SCContentFilter) async throws {
+    func start(filter: SCContentFilter?) async throws {
+        if microphoneOnly {
+            try await room.start(self)
+            return
+        }
+        guard let filter else { throw Problem("Выберите приложение или звук Mac.") }
         let config = SCStreamConfiguration()
         config.capturesAudio = true
         config.excludesCurrentProcessAudio = true
@@ -87,6 +103,43 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
         try await stream.startCapture()
     }
 
+    /// Room conversations never create a screen filter. Blocking session work
+    /// runs on its own serial executor, separate from the sample queue and UI.
+    private actor RoomInput {
+        private let executor = DispatchSerialQueue(label: "com.shini.microphone")
+        nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+
+        private var session: AVCaptureSession?
+
+        func start(_ owner: CaptureSession) throws {
+            guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+                  let device = AVCaptureDevice.default(for: .audio) else {
+                throw Problem("Микрофон недоступен. Проверьте подключение и разрешение в macOS.")
+            }
+            let mic = try AVCaptureDeviceInput(device: device)
+            let output = AVCaptureAudioDataOutput()
+            let session = AVCaptureSession()
+            guard session.canAddInput(mic) else { throw Problem("Не удалось подключить микрофон.") }
+            session.addInput(mic)
+            guard session.canAddOutput(output) else { throw Problem("Не удалось создать дорожку микрофона.") }
+            output.setSampleBufferDelegate(owner, queue: owner.queue)
+            session.addOutput(output)
+            self.session = session
+            NotificationCenter.default.addObserver(owner, selector: #selector(CaptureSession.microphoneFailed(_:)),
+                                                   name: AVCaptureSession.runtimeErrorNotification, object: session)
+            owner.queue.sync { owner.started = ProcessInfo.processInfo.systemUptime }
+            session.startRunning()
+            guard session.isRunning else { throw Problem("Не удалось начать запись микрофона.") }
+        }
+
+        func stop(_ owner: CaptureSession) {
+            guard let input = session else { return }
+            NotificationCenter.default.removeObserver(owner, name: AVCaptureSession.runtimeErrorNotification, object: input)
+            input.stopRunning()
+            session = nil
+        }
+    }
+
     private var elapsed: Double {
         guard let started else { return accumulated }
         return accumulated + ProcessInfo.processInfo.systemUptime - started
@@ -96,7 +149,7 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
         queue.sync {
             var result = state
             result.elapsed = elapsed
-            if !result.micMuted, limit == nil, started != nil,
+            if !microphoneOnly, !result.micMuted, limit == nil, started != nil,
                result.elapsed - (state.signals[.system]?.receivedAt ?? -1) < 0.25,
                let value = meter.peak(at: result.elapsed) {
                 result.signals[.microphone]?.peak = value
@@ -108,7 +161,7 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     // A hard gate on the serial output queue, before metering, encoding or upload.
     func muteMic(_ value: Bool) {
         queue.sync {
-            guard !closed, state.micMuted != value else { return }
+            guard !microphoneOnly, !closed, state.micMuted != value else { return }
             meter.reset()
             state.micMuted = value
             if value { seal(.microphone) }
@@ -141,6 +194,7 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
             started = nil
             flush()
         }
+        if microphoneOnly { await room.stop(self) }
         var stopError: Error?
         do { try await stream?.stopCapture() } catch { stopError = error }
         stream = nil
@@ -151,6 +205,14 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
+        sourceFailed(error)
+    }
+
+    @objc private func microphoneFailed(_ note: Notification) {
+        sourceFailed(note.userInfo?[AVCaptureSessionErrorKey] as? Error ?? Problem("Сбой микрофона."))
+    }
+
+    private func sourceFailed(_ error: Error) {
         queue.async { [weak self] in
             guard let self, !self.closed else { return }
             self.fail(error)
@@ -158,14 +220,21 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard !microphoneOnly, type == .microphone || type == .audio else { return }
+        ingest(sample, side: type == .microphone ? .microphone : .system)
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard microphoneOnly else { return }
+        ingest(sample, side: .microphone)
+    }
+
+    private func ingest(_ sample: CMSampleBuffer, side: Side) {
         guard !closed, started != nil, failure == nil, sample.isValid, sample.dataReadiness == .ready,
-              sample.numSamples > 0, sample.presentationTimeStamp.isNumeric,
-              type == .microphone || type == .audio else { return }
-        let side: Side = type == .microphone ? .microphone : .system
-        if side == .microphone && state.micMuted { return }
+              sample.numSamples > 0, sample.presentationTimeStamp.isNumeric, state.expects(side) else { return }
         let now = elapsed
         if let limit, now >= limit { return }
-        if limit == nil && !state.micMuted {
+        if !microphoneOnly && limit == nil && !state.micMuted {
             if let last = state.signals[side]?.receivedAt, now - last > 0.25 { meter.reset() }
             meter.append(sample, side: side)
         }

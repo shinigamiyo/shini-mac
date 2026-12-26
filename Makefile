@@ -16,6 +16,9 @@ app:
 
 LITE := out/lite
 LITE_APP := out/build.noindex/lite/Shini.app
+LITE_INFO := Packaging/Info.plist
+LITE_ICON := Packaging/Shini.icns
+LITE_EXEC := Shini
 # Some upgraded CLT installations retain the old module map. Mask only
 # an identical duplicate for this compiler invocation, leaving CLT unchanged.
 CLT_MAPS := /Library/Developer/CommandLineTools/usr/include/swift
@@ -28,16 +31,16 @@ endif
 endif
 endif
 endif
-LITE_FLAGS := -O -target arm64-apple-macosx15.0 -swift-version 5 -package-name Shini -D SHINI_LITE -parse-as-library -whole-module-optimization $(LITE_EXTRA_FLAGS)
+LITE_FLAGS := -O -target arm64-apple-macosx15.0 -swift-version 5 -package-name Shini -D SHINI_LITE -parse-as-library -whole-module-optimization $(LITE_EXTRA_FLAGS) $(PROFILE_FLAGS)
 .PHONY: lite
 lite:
 	mkdir -p "$(LITE)"
 	swiftc $(LITE_FLAGS) -module-name ShiniCore -emit-module -emit-module-path "$(LITE)/ShiniCore.swiftmodule" -emit-library -static -o "$(LITE)/libShiniCore.a" Sources/ShiniCore/*/*.swift
 	swiftc $(LITE_FLAGS) -module-name Shini -I "$(LITE)" -L "$(LITE)" -lShiniCore $(VOICE_LIBS) Sources/Shini/*.swift Sources/Shini/*/*.swift -o "$(LITE)/Shini"
 	mkdir -p "$(LITE_APP)/Contents/MacOS" "$(LITE_APP)/Contents/Resources"
-	cp Packaging/Info.plist "$(LITE_APP)/Contents/Info.plist"
-	cp Packaging/Shini.icns "$(LITE_APP)/Contents/Resources/"
-	cp "$(LITE)/Shini" "$(LITE_APP)/Contents/MacOS/"
+	cp "$(LITE_INFO)" "$(LITE_APP)/Contents/Info.plist"
+	cp "$(LITE_ICON)" "$(LITE_APP)/Contents/Resources/Shini.icns"
+	cp "$(LITE)/Shini" "$(LITE_APP)/Contents/MacOS/$(LITE_EXEC)"
 	ditto Sources/Shini/Web "$(LITE_APP)/Contents/Resources/Web"
 	ditto Sources/Shini/Lucide "$(LITE_APP)/Contents/Resources/Lucide"
 	codesign --force --sign "$(SIGN_IDENTITY)" "$(LITE_APP)"
@@ -81,6 +84,19 @@ ifneq ($(filter notebook public-notebook,$(MAKECMDGOALS)),)
 lite: voice-runtime
 endif
 # Distribution is built independently and never installed over an existing app.
+.PHONY: light
+light:
+	bash Packaging/light.sh
+
+# No application entry point, Keychain access, actual models or media required.
+.PHONY: check-profile
+check-profile:
+	mkdir -p out/checks
+	swiftc $(filter-out -O,$(LITE_FLAGS)) -D SHINI_LIGHT -module-name LightCheck Sources/ShiniCore/*/*.swift Tests/Native/LightProfileCheck.swift -o out/checks/light-profile
+	@set -e; temp=$$(mktemp -d "$$PWD/out/check-home.XXXXXXXX"); \
+		trap 'rm -rf "$$temp"' EXIT; \
+		CFFIXED_USER_HOME="$$temp" HOME="$$temp" out/checks/light-profile
+
 .PHONY: public-notebook release
 release:
 	bash Packaging/Speech/fetch.sh
@@ -94,6 +110,9 @@ notebook public-notebook: speech
 	bash Packaging/Text/build.sh
 	cp out/text/build/ShiniText "$(SPEECH_APP)/Contents/Helpers/ShiniText"
 	cp LICENSE "$(SPEECH_APP)/Contents/Resources/Shini-LICENSE"
+ifneq ($(strip $(INTER_LICENSE)),)
+	cp "$(INTER_LICENSE)" "$(SPEECH_APP)/Contents/Resources/Inter-LICENSE"
+endif
 	cp NOTICE THIRD_PARTY.md "$(SPEECH_APP)/Contents/Resources/"
 	ditto Packaging/Speech/Notices "$(SPEECH_APP)/Contents/Resources/SpeechNotices"
 	ditto out/text/llama/licenses "$(SPEECH_APP)/Contents/Resources/llama-notices"
@@ -118,3 +137,14 @@ check-chat:
 	mkdir -p out/checks
 	swiftc $(filter-out -O,$(LITE_FLAGS)) -module-name ChatChecks Sources/ShiniCore/*/*.swift Tests/Native/ChatStreamCheck.swift -o out/checks/chat
 	python3 Tests/Native/ChatStreamServer.py out/checks/chat
+
+# Isolated synthetic meeting. Never use the system clipboard or start the GUI.
+.PHONY: check-team
+check-team: TEAM_FLAGS := $(filter-out -O,$(LITE_FLAGS)) -D SHINI_LIGHT
+check-team:
+	mkdir -p out/team-checks
+	swiftc $(TEAM_FLAGS) -module-name ShiniCore -emit-module -emit-module-path out/team-checks/ShiniCore.swiftmodule -emit-library -static -o out/team-checks/libShiniCore.a Sources/ShiniCore/*/*.swift
+	swiftc $(TEAM_FLAGS) -module-name TeamReviewCheck -I out/team-checks -L out/team-checks -lShiniCore Sources/Shini/*/*.swift Tests/Native/TeamReviewCheck.swift -o out/team-checks/review
+	@set -e; temp=$$(mktemp -d "$$PWD/out/team-checks/check-home.XXXXXXXX"); \
+		trap 'rm -rf "$$temp"' EXIT; \
+		CFFIXED_USER_HOME="$$temp" HOME="$$temp" out/team-checks/review

@@ -21,14 +21,14 @@ final class SoundCheck: ObservableObject {
     static let duration = 10.0
     var capturing: Bool { phase == .starting || phase == .listening || phase == .stopping }
     var hasAudio: Bool { !players.isEmpty }
-    private static let prefix = "com.shinigamiyo.shini.soundcheck-"
+    private static let prefix = AppProfile.trialPrefix
 
     // Recover private sound checks and recognition inputs left by interrupted processes.
     static func removeInterruptedTrials() {
         let fm = FileManager.default
         let directories = (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
         for url in directories {
-            guard let prefix = [Self.prefix, "com.shinigamiyo.shini.voice-"].first(where: { url.lastPathComponent.hasPrefix($0) }) else { continue }
+            guard let prefix = [Self.prefix, AppProfile.voicePrefix].first(where: { url.lastPathComponent.hasPrefix($0) }) else { continue }
             let suffix = url.lastPathComponent.dropFirst(prefix.count).split(separator: "_")
             guard suffix.count == 2, let pid = Int32(suffix[0]), pid > 0,
                   UUID(uuidString: String(suffix[1])) != nil, kill(pid, 0) != 0, errno == ESRCH else { continue }

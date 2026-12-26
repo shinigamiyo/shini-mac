@@ -1,11 +1,12 @@
 import AppKit
+import AVFoundation
 import ScreenCaptureKit
 import ShiniCore
 
 extension Workspace {
-    func begin(title: String, project: String, pid: pid_t?, source: String, occurrence: String? = nil) {
+    func begin(title: String, project: String, pid: pid_t?, source: String, occurrence: String? = nil, microphoneOnly: Bool = false) {
         guard !busy else { return }
-        guard CaptureAccess().ready else {
+        guard microphoneOnly ? AVCaptureDevice.authorizationStatus(for: .audio) == .authorized : CaptureAccess().ready else {
             showWindow()
             sheet = .start
             return
@@ -13,7 +14,7 @@ extension Workspace {
         mode = .opening
         Task {
             do {
-                let filter = try await CaptureSession.source(pid: pid)
+                let filter = microphoneOnly ? nil : try await CaptureSession.source(pid: pid)
                 startCapture(title: title, project: project, source: source, occurrence: occurrence, filter: filter)
             } catch {
                 mode = .idle
@@ -24,7 +25,7 @@ extension Workspace {
         }
     }
 
-    private func startCapture(title: String, project: String, source: String, occurrence: String?, filter: SCContentFilter) {
+    private func startCapture(title: String, project: String, source: String, occurrence: String?, filter: SCContentFilter?) {
         playback.stop(reset: true)
         notice = nil
         finishedID = nil
@@ -47,7 +48,7 @@ extension Workspace {
         recordingID = meeting.id
         live.value = Readout()
         live.markText = ""
-        let input = CaptureSession(folder: library.audio(meeting.id)) { [weak self] clip in
+        let input = CaptureSession(folder: library.audio(meeting.id), microphoneOnly: filter == nil) { [weak self] clip in
             guard let self, self.recordingID == meeting.id else { return }
             do {
                 try self.change(meeting.id) { $0.add(clip) }
@@ -65,7 +66,7 @@ extension Workspace {
             self.stopReason = CaptureAccess.message(error)
             self.finish()
         }
-        micMuted = muteNext
+        micMuted = !input.microphoneOnly && muteNext
         muteNext = false
         input.muteMic(micMuted)
         capture = input
@@ -110,7 +111,7 @@ extension Workspace {
     // are recorded in the page history. Silence is a transient visual hint.
     private func trackMissingAudio(_ reading: Readout, closing: Bool = false) {
         for side in Side.allCases {
-            if side == .microphone && reading.micMuted { continue }
+            if !reading.expects(side) { continue }
             let last = reading.signals[side]?.receivedAt ?? 0
             if !closing && reading.elapsed - last > 8 {
                 if gapStarts[side] == nil { gapStarts[side] = last }
@@ -172,12 +173,13 @@ extension Workspace {
                 } catch { stopReason = error.localizedDescription }
             }
             let issue = stopReason ?? error.map(CaptureAccess.message)
-            trackMissingAudio(capture.snapshot(), closing: true)
+            let finalReading = capture.snapshot()
+            trackMissingAudio(finalReading, closing: true)
             var warnings = gaps
             if let message = draft.cloudWarning { warnings.append(message) }
             if let issue { warnings.append(issue) }
             if let m = meetings.first(where: { $0.id == id }) {
-                for side in Side.allCases where !(side == .microphone && micMuted) && !m.clips.contains(where: { $0.side == side }) {
+                for side in Side.allCases where finalReading.expects(side) && !m.clips.contains(where: { $0.side == side }) {
                     warnings.append("\(side.rawValue) · нет записанной дорожки")
                 }
             }
@@ -202,7 +204,9 @@ extension Workspace {
             if !warnings.isEmpty { showWindow() }
             if completeSession, draft.cloudWarning == nil, issue == nil,
                let page = finishedPage, page.phase == .saved, page.hasAudio, !page.complete {
-                process(page, .speech)
+                process(page, .speech, continueLocally: warnings.isEmpty)
+            } else if issue == nil && warnings.isEmpty {
+                continueLocalReview(id)
             }
         }
     }

@@ -103,7 +103,9 @@ button.selectAction{border:1px solid var(--line);border-radius:8px;justify-conte
  .themes label{font-size:12px}.missing{display:none}.settingsNav .nav{font-size:12px;gap:8px}
 }
 @media(prefers-reduced-motion:no-preference){
- .workspace button,.trackSwitch>*{transition:background .13s,color .13s,transform .15s}
+ /* WebKit can pause button color transitions on another Space.
+    Swap the entire palette in one paint. Keep motion for controls. */
+ .workspace button,.trackSwitch>*{transition:transform .15s}
  /* WebKit can pause keyframes on a hidden Space. A transition lets
     Kobalte unmount the surface without waiting for animationend. */
  .surface{transition:opacity .12s ease-out,transform .12s ease-out}

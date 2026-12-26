@@ -126,7 +126,8 @@ struct MeetingChat: View {
                         "partial": item.partial,
                         "runs": AnswerBody(source: item.answer, citations: Set(item.links.map(\.number))).webRuns,
                         "rows": quotes.map { row -> [String: Any] in
-                            ["id": row.id, "speaker": row.line.speaker, "time": stamp(row.line.at),
+                            ["id": row.id, "meeting": row.meeting.uuidString, "line": row.line.id.uuidString,
+                             "speaker": row.line.speaker, "time": stamp(row.line.at),
                              "title": project ? row.title : "", "text": row.line.text]
                         }]
             }

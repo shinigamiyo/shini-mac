@@ -36,7 +36,7 @@ struct SolidChat: NSViewRepresentable {
         let nonce = UUID().uuidString
         view.loadHTMLString("""
             <!doctype html><html lang="ru"><head><meta charset="utf-8">
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-\(nonce)'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-\(nonce)'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
             </head><body><script nonce="\(nonce)">\(js)</script></body></html>
             """, baseURL: nil)
         return view

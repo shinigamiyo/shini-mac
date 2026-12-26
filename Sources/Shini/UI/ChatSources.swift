@@ -10,6 +10,7 @@ struct ChatSources: View {
 
     struct Quote: Identifiable {
         let id: Int
+        let meeting: UUID
         let title: String
         let line: Line
     }
@@ -18,7 +19,7 @@ struct ChatSources: View {
         links.compactMap { ref in
             guard let page = pages.first(where: { $0.id == ref.meeting }),
                   let line = page.lines.first(where: { $0.id == ref.line }) else { return nil }
-            return Quote(id: ref.number, title: page.title, line: line)
+            return Quote(id: ref.number, meeting: ref.meeting, title: page.title, line: line)
         }
     }
 

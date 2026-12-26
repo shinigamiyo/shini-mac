@@ -64,7 +64,15 @@ final class Live: ObservableObject {
 final class Workspace: ObservableObject {
     var documentRevision = UUID()
     @Published var optionsRequest = 0
-    @Published var meetings: [Meeting] = [] { didSet { cachedLedger = nil; documentRevision = UUID() } }
+    var teamReminder: Task<Void, Never>?
+    var remindersShownThrough = Date.distantPast
+    @Published var meetings: [Meeting] = [] {
+        didSet {
+            cachedLedger = nil
+            documentRevision = UUID()
+            scheduleTeamReminders()
+        }
+    }
     @Published var selected: UUID? {
         didSet {
             if selected != oldValue {
@@ -113,7 +121,7 @@ final class Workspace: ObservableObject {
     @Published var muteNext = false
     @Published var micMuted = false
     func toggleMic() {
-        guard recording, let capture else { return }
+        guard recording, let capture, !capture.microphoneOnly else { return }
         micMuted.toggle()
         capture.muteMic(micMuted)
         live.value = capture.snapshot()
@@ -122,10 +130,25 @@ final class Workspace: ObservableObject {
     @Published var showCaptions = false
     var activePage: Meeting? { meetings.first { $0.id == recordingID } }
     var finishedPage: Meeting? { meetings.first { $0.id == finishedID } }
+    // Row selection is also used to filter the library. Navigation is an
+    // explicit request, including when a sheet reopens the current row.
+    @Published var openRequest = 0
+    var deferredRoute = false
+    func showMeeting(_ id: UUID) {
+        guard meetings.contains(where: { $0.id == id }) else { return }
+        selected = id
+        if sheet != nil {
+            deferredRoute = true
+            sheet = nil
+        } else {
+            openRequest += 1
+        }
+    }
+
     func openResult(_ page: Meeting, sheet destination: Sheet? = nil) {
         showWindow()
         guard sheet == nil else { return }
-        selected = page.id
+        showMeeting(page.id)
         sheet = destination
     }
     let playback = Playback()
@@ -154,6 +177,20 @@ final class Workspace: ObservableObject {
         let saved = UserDefaults.standard.data(forKey: "settings")
             .flatMap { try? JSONDecoder().decode(Preferences.self, from: $0) }
         prefs = saved ?? Preferences()
+        if AppProfile.isLight && saved == nil {
+            prefs.island = false
+            prefs.suggestCalls = false
+            prefs.sidePanel = false
+            // Discover compatible on-device models only. Never import another
+            // profile's preferences, credentials, voice profiles or recordings.
+            if LocalRecognizer.available, let available = SpeechModel.allCases.first(where: { $0.ready }) {
+                prefs.speech.route = .device
+                prefs.speech.offline = available
+            }
+            if let local = TextModel.allCases.first(where: { $0.ready }) {
+                prefs.summary.selectText(local)
+            }
+        }
         #if SHINI_LITE
         if prefs.speech.route == .device && prefs.speech.offline == nil { prefs.speech.route = .local; prefs.speech.localModel = "" }
         #endif
@@ -167,6 +204,7 @@ final class Workspace: ObservableObject {
             selected = meetings.first?.id
             if skipped > 0 { notice = "Не удалось открыть встреч: \(skipped). Файлы сохранены без изменений." }
         } catch { notice = error.localizedDescription }
+        scheduleTeamReminders()
     }
 
     func showWindow() {

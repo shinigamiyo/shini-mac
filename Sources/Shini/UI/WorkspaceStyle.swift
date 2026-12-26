@@ -85,7 +85,6 @@ struct NavigationRow: View {
 
 struct QuickStart: View {
     @ObservedObject var model: Workspace
-    let addExample: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -95,7 +94,6 @@ struct QuickStart: View {
                     Text("Для записи не нужен ключ API.").foregroundStyle(Paper.muted).font(.system(size: 15))
                 }
                 Spacer()
-                TapeButton(action: addExample, hint: "Добавить демо-встречу")
             }
             VStack(spacing: 10) {
                 choice("Записать звонок", "Выберите приложение со звуком встречи", "mic.fill", primary: true) {
@@ -104,7 +102,6 @@ struct QuickStart: View {
                 choice("Открыть файл", "Импортировать готовое аудио или видео", "square.and.arrow.down") {
                     model.sheet = .importFile
                 }
-                choice("Добавить демо-встречу", "Посмотреть резюме, реплики и решения", "text.book.closed", action: addExample)
             }
             HStack(spacing: 6) {
                 Image(systemName: "lock")

@@ -1,9 +1,11 @@
+import studioCSS from "./studio/studio.css?inline";
+import archiveCSS from "./studio/library.css?inline";
 import { Glyph, state, update, post, desk, setDesk } from "./bridge";
 import { Workspace, ModelButton } from "./workspace";
 import filtersCSS from "./filters.css?inline";
 import settingsCSS from "./settings.css?inline";
 import workspaceCSS from "./workspace.css?inline";
-import { onMount, createSignal, For, Show } from "solid-js";
+import { batch, onMount, createSignal, For, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { Button } from "@kobalte/core/button";
 import { Collapsible } from "@kobalte/core/collapsible";
@@ -26,7 +28,13 @@ function Sources(props) {
                 <span classList={{preview: !row.title}}>{row.title || row.text}</span><Glyph name="chevron-down"/>
               </Accordion.Trigger>
             </Accordion.Header>
-            <Accordion.Content class="phrase">{row.text}</Accordion.Content>
+            <Accordion.Content class="phrase">{row.text}
+              <Show when={desk() && row.meeting && row.line}>
+                <Button class="link" onClick={()=>post("openItem",row.meeting+"|"+row.line)}>
+                  К реплике <Glyph name="arrow-up-right"/>
+                </Button>
+              </Show>
+            </Accordion.Content>
           </Accordion.Item>
         }</For>
       </Accordion>
@@ -127,7 +135,7 @@ function Chat() {
   </>;
 }
 
-document.head.appendChild(document.createElement("style")).textContent = css + workspaceCSS + settingsCSS + filtersCSS;
+document.head.appendChild(document.createElement("style")).textContent = css + workspaceCSS + settingsCSS + filtersCSS + studioCSS + archiveCSS;
 render(() => <Show when={state().scope}>
   <Show when={desk()} fallback={<Chat/>}><Workspace chat={Chat}/></Show>
 </Show>, document.body);
@@ -139,9 +147,12 @@ window.present = next => {
   document.body.classList.toggle("dark", next.dark);
   // Acknowledge native resets only. An older echo must never replace a newer keystroke.
   if (changed || (old.pending && !next.pending)) write(next.draft);
-  if (next.workspace) setDesk(next.workspace);
-  update(next);
-  if (next.history) setHistory(next.history);
+  // A new document and its chat scope must arrive in one render.
+  batch(() => {
+    update(next);
+    if (next.workspace) setDesk(next.workspace);
+    if (next.history) setHistory(next.history);
+  });
   if (!log?.isConnected) return;
   if (follow)
     log.scrollTop = log.scrollHeight;

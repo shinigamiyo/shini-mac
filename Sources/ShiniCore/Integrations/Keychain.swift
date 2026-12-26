@@ -28,7 +28,7 @@ package enum Keychain {
     package static let openAI = "openai"
     private static func query(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.shinigamiyo.shini",
+         kSecAttrService as String: AppProfile.service,
          kSecAttrAccount as String: account]
     }
 

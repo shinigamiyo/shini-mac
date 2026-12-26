@@ -1,75 +1,69 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 import ShiniCore
 
-/// Opening the sheet or choosing a source from the menu never starts capture.
-/// Only the explicit record button in a source row commits that exact source.
+/// The user must confirm consent for the selected source before any capture.
 struct StartSheet: View {
     @ObservedObject var model: Workspace
     @State var project: String
     @State var title = ""
     var occurrence: String? = nil
-    @ObservedObject private var permissions = PermissionStatus.shared
-    private var allowed: Bool { permissions.access.ready }
+    var context = ""
+    var withoutCapture: (() -> Void)? = nil
+    var join: (() -> Void)? = nil
+
+    @State private var selected: Source?
+    @State private var chosenApp: NSRunningApplication?
     @State private var details = false
-    @State private var apps: [NSRunningApplication] = []
-    @State private var custom: Source?
+    @State private var selectingApp = false
     @State private var trial: Source?
     @State private var warning = ""
+    @State private var mute = false
+    @State private var allowed = false
+    @State private var consented = false
 
     private enum Source {
-        case app(NSRunningApplication), system
+        case app(NSRunningApplication), system, microphone
+
         var name: String {
             switch self {
             case .app(let app): return app.localizedName ?? "Приложение"
             case .system: return "Все звуки Mac"
+            case .microphone: return "Только микрофон"
             }
         }
         var hint: String {
             switch self {
             case .system: return "Все приложения и уведомления"
-            case .app(let app): return isBrowser(app) ? "Звук всех вкладок" : "Звук приложения"
+            case .app(let app): return CallHint.browser(name, app.bundleIdentifier) ? "Звук всех вкладок" : "Звук приложения"
+            case .microphone: return "Для разговора в одной комнате"
             }
+        }
+        var room: Bool {
+            if case .microphone = self { return true }
+            return false
+        }
+        var pid: pid_t? {
+            if case .app(let app) = self { return app.processIdentifier }
+            return nil
+        }
+        var available: Bool {
+            if case .app(let app) = self { return !app.isTerminated }
+            return true
         }
     }
 
-    private static func isBrowser(_ app: NSRunningApplication) -> Bool {
-        CallHint.browser(app.localizedName ?? "", app.bundleIdentifier)
-    }
-
-    /// Suggestions only. There is no inspection of browser tabs, audio or meeting content.
-    private func rank(_ app: NSRunningApplication) -> Int {
-        let name = (app.localizedName ?? "").lowercased()
-        if ["zoom", "teams", "facetime", "телемост", "telemost", "meet", "webex", "vk звонки", "контур.толк"]
-            .contains(where: { name.contains($0) }) { return 0 }
-        if Self.isBrowser(app) { return 1 }
-        if ["telegram", "whatsapp", "discord", "slack"].contains(name) { return 2 }
-        return 3
-    }
-
-    private var suggested: [NSRunningApplication] {
-        Array(apps.filter { rank($0) < 3 }.sorted {
-            if rank($0) != rank($1) { return rank($0) < rank($1) }
-            return ($0.launchDate ?? .distantPast) > ($1.launchDate ?? .distantPast)
-        }.prefix(3))
+    private var ready: Bool {
+        selected != nil && allowed && consented && !model.busy
     }
 
     var body: some View {
-        if let source = trial, allowed {
+        if let source = trial {
             SoundCheckView(check: model.soundCheck, name: source.name, hint: source.hint, begin: {
-                guard !model.busy else { return }
+                guard ready, validate(source) else { return }
                 model.playback.stop()
-                switch source {
-                case .app(let app):
-                    guard !app.isTerminated else {
-                        trial = nil
-                        refresh()
-                        warning = "Приложение закрылось. Выберите другое."
-                        return
-                    }
-                    model.soundCheck.begin(pid: app.processIdentifier)
-                case .system: model.soundCheck.begin(pid: nil)
-                }
+                model.soundCheck.begin(pid: source.pid)
             }, back: {
                 model.soundCheck.discard()
                 trial = nil
@@ -79,56 +73,44 @@ struct StartSheet: View {
                 start(source)
             })
         } else {
-            sources.onAppear { if !allowed { trial = nil } }
+            preparation
         }
     }
 
-    private var sources: some View {
+    private var preparation: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(allowed ? "Где идёт звонок?" : "Подготовка к записи").font(.system(size: 23, weight: .bold)).tracking(-0.5)
-                Spacer()
+            HStack(alignment: .top, spacing: 10) {
+                Text(title.clean.isEmpty ? "Новая запись" : title.clean)
+                    .font(.system(size: 24, weight: .semibold)).tracking(-0.65)
+                    .lineLimit(2).help(title)
+                Spacer(minLength: 0)
                 Button { model.sheet = nil } label: {
-                    Image(systemName: "xmark").frame(width: 28, height: 28)
-                }.buttonStyle(RowStyle(bordered: true)).keyboardShortcut(.cancelAction).accessibilityLabel("Отмена")
+                    Glyph("x").frame(width: 28, height: 28)
+                }.buttonStyle(RowStyle()).keyboardShortcut(.cancelAction).accessibilityLabel("Закрыть")
             }
-            CaptureAccessView(compact: true)
-            if allowed {
-                if occurrence != nil { Label(title, systemImage: "calendar").lineLimit(1) }
-                Text("Для Meet, Телемоста и VK Звонков в браузере выберите сам браузер.")
-                    .foregroundStyle(Paper.muted).fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: 8) {
-                    if let custom {
-                        row(custom)
-                    } else if suggested.isEmpty {
-                        Text("Откройте приложение звонка и обновите список или выберите источник ниже.")
-                            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Paper.rail, in: RoundedRectangle(cornerRadius: 10))
-                    } else {
-                        ForEach(suggested, id: \.processIdentifier) { app in row(.app(app)) }
+            HStack(spacing: 8) {
+                if occurrence != nil { Glyph("calendar-days", size: 15) }
+                Text(context.isEmpty ? (occurrence == nil ? "Название можно добавить и после встречи." : project) : context)
+                    .lineLimit(2).help(context)
+                Spacer(minLength: 0)
+                if let join {
+                    Button(action: join) {
+                        HStack(spacing: 5) { Text("Открыть ссылку"); Glyph("arrow-up-right", size: 14) }
+                    }.buttonStyle(.link).fixedSize()
+                }
+            }.foregroundStyle(Paper.muted)
+            Paper.line.frame(height: 1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Что записывать?").font(.system(size: 17, weight: .semibold))
+                    sourceRow(forRoom: false)
+                    sourceRow(forRoom: true)
+                    if let source = selected {
+                        if !source.room { sourceOptions(source) }
+                        RecordingAccess(room: source.room, ready: $allowed)
+                            .id(source.room)
                     }
-                }
-                HStack {
-                    Menu {
-                        if custom != nil { Button("Вернуться к списку") { custom = nil } }
-                        ForEach(apps, id: \.processIdentifier) { app in
-                            Button(app.localizedName ?? "Приложение") { custom = .app(app); warning = "" }
-                        }
-                        Divider()
-                        Button("Все звуки Mac, включая уведомления") { custom = .system; warning = "" }
-                    } label: { Label("Другой источник", systemImage: "speaker.wave.2") }
-                        .menuStyle(.borderlessButton).fixedSize()
-                    Spacer()
-                    Button("Обновить", systemImage: "arrow.clockwise") { refresh() }.buttonStyle(.link)
-                }
-                if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
-                Divider()
-                Toggle("Записывать мой микрофон", isOn: Binding(get: { !model.muteNext }, set: { model.muteNext = !$0 })).toggleStyle(.switch)
-                Text(model.muteNext ? "Только звук источника. Проба проверяет обе дорожки." : "Shini убирает эхо колонок перед расшифровкой. Микрофон записывается независимо от кнопки в звонке.")
-                    .foregroundStyle(Paper.muted).fixedSize(horizontal: false, vertical: true)
-                Text("Нажимая «Записать», вы подтверждаете согласие участников.").font(.caption)
-                DisclosureGroup("Название и проект", isExpanded: $details) {
-                    ScrollView {
+                    DisclosureGroup("Название и проект", isExpanded: $details) {
                         VStack(spacing: 10) {
                             TextField("Название по дате и времени", text: $title)
                             ProjectField(model: model, text: $project)
@@ -136,67 +118,233 @@ struct StartSheet: View {
                                 ProjectBriefView(model: model, project: project.clean.isEmpty ? "Личное" : project.clean)
                             }
                         }.textFieldStyle(.roundedBorder).padding(4)
-                    }.frame(height: 116)
-                }.foregroundStyle(Paper.muted)
-            } else {
-                Text("После выдачи разрешений выберите приложение звонка. Запись сама не начнётся.")
-                    .foregroundStyle(Paper.muted).fixedSize(horizontal: false, vertical: true)
+                    }.foregroundStyle(Paper.muted)
+                    if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
+                }.padding(3)
+            }
+            HStack(spacing: 12) {
+                Glyph("shield-check", size: 20).foregroundStyle(Paper.muted)
+                VStack(alignment: .leading, spacing: 8) {
+                    if selected != nil {
+                        Toggle("Все участники согласны на запись", isOn: $consented)
+                            .toggleStyle(.checkbox).fontWeight(.medium)
+                    }
+                    Text(consent).font(.system(size: 13)).lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(13).background(Paper.rail, in: RoundedRectangle(cornerRadius: 12))
+            HStack {
+                Button(withoutCapture == nil ? "Отмена" : "Без записи") {
+                    model.sheet = nil
+                    withoutCapture?()
+                }.buttonStyle(.plain)
+                Spacer()
+                Button {
+                    if let selected { start(selected) }
+                } label: {
+                    Text(buttonTitle).frame(minWidth: 215, minHeight: 40)
+                }.buttonStyle(ActionKey(primary: true)).disabled(!ready)
             }
         }
-        .padding(24).frame(width: 520).background(Paper.page).onAppear { refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            permissions.refresh()
-            if custom == nil { refresh() }
-        }
+        .padding(28)
+        .frame(width: 530, height: sheetHeight)
+        .background(Paper.page)
+        .onAppear { if selected == nil { mute = model.muteNext } }
     }
 
-    private func row(_ source: Source) -> some View {
-        HStack(spacing: 9) {
-            if case .app(let app) = source, let icon = app.icon {
-                Image(nsImage: icon).resizable().frame(width: 38, height: 38)
-            } else {
-                Image(systemName: "speaker.wave.2.fill").font(.title2).frame(width: 38)
+    private var sheetHeight: CGFloat {
+        let compact = selected == nil && !details
+        let available = (NSScreen.main?.visibleFrame.height ?? 900) - 100
+        return min(max(available, 420), compact ? 530 : 660)
+    }
+
+    private var buttonTitle: String {
+        if selected == nil { return "Выберите источник" }
+        return allowed ? "Начать запись" : "Нужен доступ к звуку"
+    }
+
+    private var consent: String {
+        guard let source = selected else {
+            return "Выберите источник звука. Запись начнётся только после подтверждения согласия участников."
+        }
+        if !source.room && !mute {
+            return "Shini пишет ваш микрофон независимо от кнопки в звонке."
+        }
+        return source.room ? "Звуки приложений не записываются." :
+            "На встрече микрофон выключен. Для проверки звука Shini запишет и микрофон."
+    }
+
+    private func sourceRow(forRoom: Bool) -> some View {
+        let active = selected?.room == forRoom
+        let label = forRoom ? "Только микрофон" :
+            (active && mute ? "Только " : "Микрофон и ") +
+            (active && selected?.pid != nil ? (selected?.name ?? "") : "звук Mac")
+        let subtitle = forRoom ? "Для разговора в одной комнате" :
+            (active ? selected?.hint ?? "" : "Для созвона в браузере или приложении")
+        return Button {
+            if !active {
+                // Keep an app restriction when returning from room mode.
+                selected = forRoom ? .microphone : (chosenApp.map(Source.app) ?? .system)
+                warning = ""
+                allowed = false
+                consented = false
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(source.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                Text(source.hint).foregroundStyle(Paper.muted).font(.callout)
+        } label: {
+            HStack(spacing: 14) {
+                Glyph(forRoom ? "headphones" : "mic", size: 21, fallback: "headphones")
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(label).font(.system(size: 15, weight: .semibold)).lineLimit(1).help(label)
+                    Text(subtitle).font(.system(size: 13)).foregroundStyle(Paper.muted)
+                }
+                Spacer(minLength: 0)
+                Circle().strokeBorder(active ? Paper.ink : Paper.muted, lineWidth: active ? 6 : 1)
+                    .frame(width: 19, height: 19)
+            }.padding(.horizontal, 18).frame(minHeight: 70)
+        }.buttonStyle(RowStyle(active: active, bordered: true))
+            .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func sourceOptions(_ source: Source) -> some View {
+        HStack(spacing: 10) {
+            Button(source.pid == nil ? "Выбрать приложение" : "Сменить источник") {
+                selectingApp = true
+            }.buttonStyle(.link).popover(isPresented: $selectingApp) {
+                RecordingAppList(selected: source.pid) { app in
+                    if source.pid != app?.processIdentifier { consented = false }
+                    chosenApp = app
+                    selected = app.map(Source.app) ?? .system
+                    warning = ""
+                    selectingApp = false
+                }
             }
-            Spacer()
+            Spacer(minLength: 0)
+            Toggle("Микрофон", isOn: Binding(get: { !mute }, set: {
+                mute = !$0
+                consented = false
+            })).toggleStyle(.switch)
             Button("Проверить звук") { trial = source }
-                .buttonStyle(ActionKey()).controlSize(.regular).fixedSize().disabled(model.busy)
-                .accessibilityLabel("Проверить звук · " + source.name)
-            Button { start(source) } label: {
-                Label("Записать", systemImage: "record.circle")
-                    .font(.system(size: 13, weight: .semibold))
-                    .padding(.horizontal, 12).frame(height: 33)
-            }.buttonStyle(RowStyle(active: true)).fixedSize().disabled(model.busy)
-                .accessibilityLabel("Записать \(source.name) с согласия участников")
-        }.padding(12)
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Paper.line))
+                .buttonStyle(ActionKey()).disabled(!ready)
+                .help("Короткая проба проверит обе дорожки, включая микрофон")
+        }.controlSize(.small)
     }
 
-    private func refresh() {
-        custom = nil
-        warning = ""
-        apps = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
-        }.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+    private func validate(_ source: Source) -> Bool {
+        guard source.available else {
+            trial = nil
+            selected = nil
+            chosenApp = nil
+            allowed = false
+            consented = false
+            warning = "Приложение закрылось. Выберите другое."
+            return false
+        }
+        let permissions = PermissionStatus.shared
+        permissions.refresh()
+        guard source.room ? permissions.access.microphone == .authorized : permissions.access.ready else {
+            trial = nil
+            allowed = false
+            consented = false
+            return false
+        }
+        return true
     }
 
     private func start(_ source: Source) {
-        guard !model.busy else { return }
-        let pid: pid_t?
-        switch source {
-        case .system: pid = nil
-        case .app(let app):
-            guard !app.isTerminated else {
-                refresh()
-                warning = "Приложение закрылось. Выберите другое."
-                return
-            }
-            pid = app.processIdentifier
-        }
+        guard ready, validate(source) else { return }
+        model.muteNext = !source.room && mute
         model.sheet = nil
-        model.begin(title: title, project: project, pid: pid, source: source.name, occurrence: occurrence)
+        model.begin(title: title, project: project, pid: source.pid, source: source.name,
+                    occurrence: occurrence, microphoneOnly: source.room)
+    }
+}
+
+/// Microphone-only recording does not require access to Mac audio.
+private struct RecordingAccess: View {
+    let room: Bool
+    @Binding var ready: Bool
+    @ObservedObject private var permissions = PermissionStatus.shared
+
+    var body: some View {
+        let access = permissions.access
+        let allowed = room ? access.microphone == .authorized : access.ready
+        VStack(spacing: 0) {
+            if !allowed {
+                if room {
+                    HStack {
+                        Text("Для записи в комнате разрешите доступ к микрофону.")
+                        Spacer()
+                        Button(access.microphone == .notDetermined ? "Разрешить" : "В настройки") {
+                            if access.microphone == .notDetermined { permissions.request("Microphone") }
+                            else { permissions.open("Microphone") }
+                        }.buttonStyle(ActionKey()).disabled(permissions.requesting)
+                    }
+                } else {
+                    CaptureAccessView(compact: true)
+                }
+            }
+        }
+        .onAppear { permissions.refresh() }
+        .onChange(of: allowed, initial: true) { _, value in ready = value }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            permissions.refresh()
+        }
+    }
+}
+
+private struct RecordingAppList: View {
+    let selected: pid_t?
+    let choose: (NSRunningApplication?) -> Void
+    @State private var search = ""
+    @State private var apps: [NSRunningApplication] = []
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Glyph("search", size: 16)
+                TextField("Поиск приложения", text: $search)
+                Button("Обновить") { refresh() }.buttonStyle(.link)
+            }
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    if search.clean.isEmpty { row(nil) }
+                    ForEach(apps.filter { search.clean.isEmpty || ($0.localizedName ?? "").localizedCaseInsensitiveContains(search.clean) },
+                            id: \.processIdentifier) { app in row(app) }
+                }
+            }
+            Text("Для звонка в браузере Shini запишет все его вкладки.").foregroundStyle(Paper.muted)
+        }.padding(18).frame(width: 360, height: 340).onAppear { refresh() }
+    }
+
+    private func row(_ app: NSRunningApplication?) -> some View {
+        let active = selected == app?.processIdentifier
+        return Button { choose(app) } label: {
+            HStack {
+                if let icon = app?.icon { Image(nsImage: icon).resizable().frame(width: 22, height: 22) }
+                else { Glyph("audio-lines", size: 20).frame(width: 22, height: 22) }
+                Text(app?.localizedName ?? "Все звуки Mac").lineLimit(1)
+                Spacer()
+                if active { Glyph("check", size: 16) }
+            }.padding(9)
+        }.buttonStyle(RowStyle(active: active)).accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func rank(_ app: NSRunningApplication) -> Int {
+        let name = (app.localizedName ?? "").lowercased()
+        if ["zoom", "teams", "facetime", "телемост", "telemost", "meet", "webex", "vk звонки", "контур.толк"]
+            .contains(where: { name.contains($0) }) { return 0 }
+        if CallHint.browser(name, app.bundleIdentifier) { return 1 }
+        if ["telegram", "whatsapp", "discord", "slack"].contains(name) { return 2 }
+        return 3
+    }
+
+    private func refresh() {
+        apps = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        }.sorted {
+            let priority = rank($0), other = rank($1)
+            if priority != other { return priority < other }
+            if priority < 3 { return ($0.launchDate ?? .distantPast) > ($1.launchDate ?? .distantPast) }
+            return ($0.localizedName ?? "") < ($1.localizedName ?? "")
+        }
     }
 }

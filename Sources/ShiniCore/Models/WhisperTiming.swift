@@ -4,7 +4,7 @@ import Darwin
 /// Optional, explicitly requested forced alignment. The text is authoritative.
 /// No profile, file name, meeting metadata or recording path leaves the process.
 package enum WhisperTiming {
-    static let root = URL.applicationSupportDirectory.appendingPathComponent("Shini/Alignment/whisperx-ru-v1")
+    static let root = AppProfile.support.appendingPathComponent("Alignment/whisperx-ru-v1")
     private static let python = root.appendingPathComponent("py/bin/python")
     static let script = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Voices/align.py")
 

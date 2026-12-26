@@ -3,7 +3,19 @@ import ShiniCore
 import UniformTypeIdentifiers
 
 extension Workspace {
-    func process(_ m: Meeting, _ operation: Job, compare: Bool = false, useNames: Bool = false, speakerCount: Int? = nil, voiceOverride: VoiceEngine? = nil, whisperTiming: Bool = false, summaryOverride: String? = nil, instruction: String? = nil, focus: String = "", reading: ReadingMode = .standard) {
+    func continueLocalReview(_ id: UUID) {
+        guard UserDefaults.standard.bool(forKey: "autoLocalReview"), !busy,
+              finishedID == id, sheet == nil, let page = finishedPage, page.phase == .saved,
+              page.warnings.isEmpty, prefs.speech.route == .device, prefs.speech.offline?.ready == true,
+              prefs.summary.route == .device, prefs.summary.textModel?.ready == true,
+              let next = page.nextProcessingStep else { return }
+        switch next {
+        case .speech, .resumeSpeech: process(page, .speech, continueLocally: true)
+        case .minutes: process(page, .minutes)
+        }
+    }
+
+    func process(_ m: Meeting, _ operation: Job, compare: Bool = false, useNames: Bool = false, speakerCount: Int? = nil, voiceOverride: VoiceEngine? = nil, whisperTiming: Bool = false, summaryOverride: String? = nil, instruction: String? = nil, focus: String = "", reading: ReadingMode = .standard, continueLocally: Bool = false) {
         guard !busy else { return }
         let selectedEngine = voiceOverride ?? voiceEngine
         let options = prefs.forSummary(override: operation == .minutes ? summaryOverride : nil)
@@ -122,6 +134,10 @@ extension Workspace {
                         notice = "Пропущено предложений без корректной ссылки или текста: \(minutes.rejected)."
                     }
                 }
+                if continueLocally && operation == .speech && !Task.isCancelled {
+                    // Start after defer clears the current job. No network route or download.
+                    Task { @MainActor in self.continueLocalReview(m.id) }
+                }
             } catch {
                 if operation == .minutes {
                     let stage = analysis.map { $0.done > 0 ? " Готово шагов: \($0.done) из \($0.total)." : "" } ?? ""
@@ -206,7 +222,7 @@ extension Workspace {
                 }
                 meetings.append(page)
                 meetings.sort { $0.date > $1.date }
-                selected = page.id
+                showMeeting(page.id)
             } catch {
                 notice = Task.isCancelled ? "Импорт отменён. Оригинал сохранён." : error.localizedDescription
             }

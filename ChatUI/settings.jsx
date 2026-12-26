@@ -7,7 +7,7 @@ import { Glyph, desk, post, state } from "./bridge";
 const prefs = () => desk().settings;
 const sections = [
   ["Интерфейс", [
-    ["Приложение", "palette", "тема светлая темная оформление разрешения звук доступ микрофон запись хранилище папка", "Дополнительные настройки"],
+    ["Приложение", "palette", "тема светлая темная оформление разрешения звук доступ микрофон запись хранилище папка напоминания календарь автоматически", "Дополнительные настройки"],
     ["Островок", "audio-lines", "запись звонки экраны трекпад реплика", "Размер и расположение"],
     ["Боковая панель", "panel-right", "заметки слева справа скрывать", "Положение на экране"]
   ]],
@@ -68,6 +68,12 @@ function General(p) {
       <For each={routes}>{([name, icon, key]) =>
         <RowStyle icon={icon} name={name} hint={prefs()[key+"Title"]} warn={!prefs()[key+"Ready"] && prefs()[key+"Title"] !== "Выбрать модель"} go={() => p.go(name)}/>
       }</For>
+    </div>
+    <h3>Расписание и итоги</h3>
+    <div class="rowGroup">
+      <RowStyle name="Календари на Mac" hint="Включая подключённый Google Календарь" icon="calendar-days" go={()=>post("agenda")} external disabled={desk().busy}/>
+      <Toggle label="Напомнить за две минуты" hint="В окне Shini перед встречей из календаря" checked={desk().reminders} change={()=>post("agendaReminders")}/>
+      <Toggle label="Готовить итоги после записи" hint="При наличии установленных локальных моделей речи и текста. Без отправки в облако." checked={desk().autoReview} change={()=>post("autoLocalReview")} disabled={desk().busy}/>
     </div>
     <h3>Система</h3>
     <div class="rowGroup">

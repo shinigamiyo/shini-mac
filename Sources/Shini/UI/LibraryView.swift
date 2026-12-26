@@ -1,5 +1,7 @@
 import SwiftUI
 import ShiniCore
+import EventKit
+import Combine
 
 private enum LibraryScope: String, CaseIterable {
     case all = "Все"
@@ -35,6 +37,13 @@ struct LibraryView: View {
     @State private var fallback = false
     @State private var searchRequest = 0
     @State private var anchor = ""
+    @StateObject private var agenda = Agenda()
+    @State private var preparing: Appointment?
+    @State private var openDocument = false
+    @State private var dismissedReminders = Set<String>()
+    @State private var reminder: Appointment?
+    @AppStorage("agendaReminders") private var agendaReminders = true
+    @AppStorage("autoLocalReview") private var autoLocalReview = false
     @State private var emptyPage = Meeting(title: "", project: "", source: "")
     @State private var search = ""
     @State private var scope = LibraryScope.all
@@ -53,23 +62,23 @@ struct LibraryView: View {
 
     var body: some View {
         let visible = results
-        Group {
-            if fallback || model.mode != .idle {
-                native(visible)
-            } else {
-                VStack(spacing: 0) {
-                    banners
-                    MeetingChat(model: model, chat: model.conversation, meeting: model.current ?? emptyPage,
-                                desk: document(visible))
-
-                }
-            }
-        }
+        content(visible)
         .onChange(of: model.optionsRequest) { _, _ in
             if fallback || model.mode != .idle { model.sheet = .preferences }
         }
+        .onChange(of: model.openRequest) { _, _ in
+            anchor = "open"
+            searchRequest += 1
+        }
         .onChange(of: model.sheet?.id) { _, id in
-            if id == nil { model.documentRevision = UUID(); anchor = ""; searchRequest += 1 }
+            if id == nil {
+                preparing = nil
+                refreshAgenda()
+                model.documentRevision = UUID()
+                anchor = model.deferredRoute ? "open" : ""
+                model.deferredRoute = false
+                searchRequest += 1
+            }
         }
         .background(Paper.page.ignoresSafeArea())
         .background {
@@ -79,12 +88,19 @@ struct LibraryView: View {
             }
                 .keyboardShortcut("f").hidden()
         }
-        .onAppear { model.reveal = { openWindow(id: "library") } }
+        .onAppear {
+            model.reveal = { openWindow(id: "library") }
+            refreshAgenda()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in refreshAgenda() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshAgenda() }
+        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in refreshAgenda() }
+        .overlay(alignment: .topTrailing) { alertView }
         .onChange(of: model.meetings.map(\.project)) { _, projects in
             if !projects.contains(project) { project = "" }
         }
         .onChange(of: model.recordingID) { old, new in
-            if old != nil && new == nil { resetFilters() }
+            if old != nil && new == nil { resetFilters(); anchor = ""; openDocument = true }
         }
         .onChange(of: visible.map(\.id)) { _, ids in
             if let menuTarget, !ids.contains(menuTarget) { self.menuTarget = nil }
@@ -96,6 +112,45 @@ struct LibraryView: View {
             if let selected, !visible.contains(where: { $0.id == selected }) { resetFilters() }
         }
         .sheet(item: $model.sheet) { sheet in
+            modal(sheet, visible)
+        }
+    }
+
+    @ViewBuilder private func content(_ visible: [Meeting]) -> some View {
+        Group {
+            if let id = model.recordingID, let meeting = model.activePage {
+                VStack(spacing: 0) {
+                    banners
+                    LiveNotebook(model: model, draft: model.draft, meeting: meeting).id(id)
+                }
+            } else if fallback || model.mode != .idle {
+                native(visible)
+            } else {
+                VStack(spacing: 0) {
+                    banners
+                    MeetingChat(model: model, chat: model.conversation, meeting: model.current ?? emptyPage,
+                                desk: document(visible))
+
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var alertView: some View {
+            if let event = reminder, !model.busy, model.sheet == nil, agendaReminders {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Скоро встреча", systemImage: "bell").foregroundStyle(.secondary)
+                    Text(event.title).font(.headline).lineLimit(2)
+                    HStack {
+                        Button("Пропустить") { dismiss(event) }.buttonStyle(ActionKey())
+                        Button("К встрече") { prepare(event.id) }.buttonStyle(ActionKey(primary: true))
+                    }
+                }.padding(18).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.13), radius: 16, y: 5).padding()
+            }
+    }
+
+    @ViewBuilder private func modal(_ sheet: Sheet, _ visible: [Meeting]) -> some View {
             Group {
                 switch sheet {
                 case .people(let page, let pair): ParticipantEditor(model: model, page: page, pair: pair)
@@ -120,7 +175,7 @@ struct LibraryView: View {
                 case .agenda: AgendaView(model: model, project: project)
                 case .commitments: CommitmentsView(model: model)
                 case .access: AccessSheet(model: model)
-                case .start: StartSheet(model: model, project: project)
+                case .start: startForm
                 case .settings: OptionsSheet(model: model, options: model.prefs)
                 case .summarySettings: OptionsSheet(model: model, options: model.prefs, section: .summary)
                 case .chatModels: OptionsSheet(model: model, options: model.prefs, section: .models)
@@ -136,6 +191,56 @@ struct LibraryView: View {
                 }
             }.tint(Paper.ink)
                 .preferredColorScheme(appearance.scheme)
+    }
+
+    @ViewBuilder private var startForm: some View {
+        if let event = preparing {
+            let folder = project.isEmpty ? event.calendar : project
+            let link: (() -> Void)? = event.link.map { url in
+                { _ = NSWorkspace.shared.open(url) }
+            }
+            StartSheet(model: model, project: folder, title: event.title, occurrence: event.id,
+                       context: [event.service, event.clock].joined(separator: "  ·  "),
+                       withoutCapture: link, join: link)
+        } else {
+            StartSheet(model: model, project: project)
+        }
+    }
+
+    private func refreshAgenda() {
+        guard model.sheet == nil, !model.busy else { return }
+        let now = Date()
+        agenda.refresh(now, onlySelected: true)
+        let recorded = Set(model.meetings.compactMap(\.recordedOccurrence))
+        dismissedReminders.formIntersection(agenda.items.map(\.id))
+        reminder = agenda.items.first { event in
+            let seconds = event.time.timeIntervalSince(now)
+            return seconds > 0 && seconds <= 120 && !recorded.contains(event.id)
+                && !dismissedReminders.contains(event.id)
+        }
+    }
+
+    private func dismiss(_ event: Appointment) {
+        dismissedReminders.insert(event.id)
+        reminder = nil
+    }
+
+    private func prepare(_ id: String) {
+        guard !model.busy, model.sheet == nil else { return }
+        refreshAgenda()
+        guard let event = agenda.items.first(where: { $0.id == id }) else {
+            model.notice = "Событие перенесено или недоступно. Проверьте расписание."
+            return
+        }
+        dismiss(event)
+        if let page = model.meetings.first(where: { $0.recordedOccurrence == id }) {
+            resetFilters()
+            model.selected = page.id
+            anchor = "open"
+            searchRequest += 1
+        } else {
+            preparing = event
+            model.requestStart()
         }
     }
 
@@ -164,15 +269,39 @@ struct LibraryView: View {
     private func document(_ visible: [Meeting]) -> WorkspaceDocument {
         WorkspaceDocument(model: model, visible: visible, filter: scope.rawValue, project: project,
                           query: search, appearance: appearance, searchRequest: searchRequest,
-                          settingsRequest: model.optionsRequest, anchor: anchor, fallback: { fallback = true }) { name, value in
+                          settingsRequest: model.optionsRequest, anchor: anchor, agenda: agenda,
+                          openDocument: openDocument, agendaReminders: agendaReminders,
+                          autoReview: autoLocalReview, fallback: { fallback = true }) { name, value in
             switch name {
+            case "appointment": prepare(value)
+            case "agendaReminders": agendaReminders.toggle()
+            case "autoLocalReview":
+                guard !model.busy else { return }
+                autoLocalReview.toggle()
+            case "openItem":
+                let pair = value.split(separator: "|", maxSplits: 1)
+                guard let raw = pair.first, let id = UUID(uuidString: String(raw)),
+                      let page = model.meetings.first(where: { $0.id == id }) else { return }
+                if !visible.contains(where: { $0.id == id }) { resetFilters() }
+                model.selected = id
+                anchor = "open"
+                if pair.count == 2, let key = UUID(uuidString: String(pair[1])),
+                   page.lines.contains(where: { $0.id == key }) {
+                    if !model.reading.rows(page).contains(where: { $0.id == key }) { model.reading = .all }
+                    anchor = key.uuidString
+                }
+                searchRequest += 1
+            case "projectView":
+                resetFilters()
+                if model.meetings.contains(where: { $0.project == value }) { project = value }
             case "theme": if let theme = Appearance(rawValue: value) { appearance = theme }
             case "search": search = value
             case "filter": scope = LibraryScope(rawValue: value) ?? .all
             case "folder": project = value
             case "reset": resetFilters()
             case "panel":
-                if value == "chat" || value == "settings" { model.playback.stop() }
+                if ["chat","settings","home"].contains(value) { model.playback.stop() }
+                if value == "home" { openDocument = false }
             case "classic": fallback = true
             default: model.workspaceAction(name, value)
             }
@@ -197,10 +326,7 @@ struct LibraryView: View {
                         if visible.isEmpty { Button("Все встречи", action: resetFilters) }
                     }
                 } else {
-                    QuickStart(model: model) {
-                        resetFilters()
-                        model.addExample()
-                    }
+                    QuickStart(model: model)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -458,7 +584,7 @@ private struct LiveStrip: View {
                 Text(stamp(live.value.elapsed)).font(.title3.monospacedDigit().weight(.medium))
                 if model.recording {
                     MicControl(model: model)
-                    Meter(side: .system, reading: live.value).help("Звук звонка")
+                    Meter(side: live.value.microphoneOnly ? .microphone : .system, reading: live.value).help("Звук звонка")
                     Spacer()
                     TransportButtons(model: model)
                 } else {
